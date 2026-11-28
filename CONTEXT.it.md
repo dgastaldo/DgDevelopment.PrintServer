@@ -61,7 +61,7 @@ Gli stati dei backend sono normalizzati in un `JobStatus` comune (in coda, in st
 
 - Servizio: `AddWindowsService()`, `AddSystemd()`, `launchd` su macOS; file e script in `deploy/service`, descrizione in `docs/service.md`. Gli script del servizio parlano italiano o inglese.
 - `dotnet publish` self-contained single-file: `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`.
-- Installer: `.deb`, `.pkg`/Homebrew, `.msi`.
+- Installer: `.deb`, `.msi`, `.pkg` e formula Homebrew (`docs/installers.md`); MSI e `.pkg` non sono ancora firmati.
 
 ### Punti delicati
 
@@ -100,7 +100,7 @@ Ogni voce è un ramo `feature/*` → `develop`:
 - [x] `status-web-ui` — pagina di stato Blazor Server, accesso con DgDevelopment.Identity, riprova/annulla/aggiungi
 - [x] `service-hosting` — Windows Service / systemd / launchd
 - [x] `i18n` — pagina web, script di installazione e aggiornamento, documentazione (`docs/en/`) in inglese e italiano; chiavi e nomi in inglese
-- [ ] `publish-and-installers`
+- [x] `publish-and-installers` — `.deb` (amd64, arm64), `.msi`, `.pkg` non firmato e formula Homebrew, costruiti e provati in CI su runner veri; le versioni firmate di Windows e macOS richiedono certificati
 - [ ] `cli`
 
 ## Note per AI / LLM
