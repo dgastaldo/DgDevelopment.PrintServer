@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.1](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.8.0...server-v1.8.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* accept any ICU version in the .deb dependencies ([#105](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/105)) ([259f3ec](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/259f3ec7e39a9af8da74af8ea69dac2a8916c048))
+
 ## [1.8.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.7.0...server-v1.8.0) (2026-11-28)
 
 
