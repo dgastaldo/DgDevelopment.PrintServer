@@ -1,11 +1,19 @@
 name: _build-binaries
 
 # Reusable: builds the self-contained single-file PrintServer.Host binary for every supported
-# platform and uploads one archive per runtime identifier plus a combined SHA256SUMS file as the
-# "binaries" artifact. Called by 06-deploy-personal.yml, 08-release-integration.yml and 09-publish-binaries.yml.
+# platform and the installers made from it (.deb for Linux), and uploads one archive or package per
+# platform plus a combined SHA256SUMS file as the "binaries" artifact. Called by 06-deploy-personal.yml,
+# 08-release-integration.yml and 09-publish-binaries.yml. It can also be run by hand (Actions > Run
+# workflow) to build the packages of a branch or tag without publishing anything.
 
 on:
   workflow_call:
+    inputs:
+      ref:
+        description: Git ref (tag or branch) to build
+        type: string
+        required: true
+  workflow_dispatch:
     inputs:
       ref:
         description: Git ref (tag or branch) to build
@@ -54,9 +62,39 @@ jobs:
           name: binary-${{ matrix.rid }}
           path: dist/*
 
-  checksums:
+  deb:
+    name: deb (${{ matrix.rid }})
     runs-on: ubuntu-latest
     needs: publish
+    strategy:
+      fail-fast: true
+      matrix:
+        rid: [linux-x64, linux-arm64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: binary-${{ matrix.rid }}
+          path: dist
+
+      - name: Build the .deb
+        run: |
+          mkdir publish
+          tar -xzf "dist/printserver-${{ matrix.rid }}.tar.gz" -C publish --strip-components=1
+          VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/PrintServer.Host/PrintServer.Host.csproj | head -1)"
+          deploy/packaging/deb/build-deb.sh publish "$VERSION" "${{ matrix.rid }}" packages
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-deb-${{ matrix.rid }}
+          path: packages/*.deb
+
+  checksums:
+    runs-on: ubuntu-latest
+    needs: [publish, deb]
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -65,7 +103,7 @@ jobs:
           merge-multiple: true
 
       - name: Compute SHA256SUMS
-        run: cd dist && sha256sum printserver-* > SHA256SUMS
+        run: cd dist && sha256sum printserver-* printserver_* > SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         with:

@@ -1,0 +1,19 @@
+#!/bin/sh
+# Runs after the files are removed. The queue database and the inbox are the user's data and are kept,
+# even on purge; the service user stays so that those files keep an owner.
+set -e
+
+if [ -n "${DPKG_ROOT:-}" ]; then
+  exit 0
+fi
+
+case "$1" in
+  remove | purge)
+    if [ -d /run/systemd/system ]; then
+      systemctl disable printserver.service >/dev/null 2>&1 || true
+      systemctl daemon-reload || true
+    fi
+    ;;
+esac
+
+exit 0
