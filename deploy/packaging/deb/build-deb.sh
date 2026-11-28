@@ -60,6 +60,14 @@ done
 
 SIZE_KB="$(du -sk --exclude=DEBIAN "${ROOT}" | cut -f1)"
 
+# .NET needs the ICU library, whose package is named after its version (libicu74, libicu78, ...) and changes
+# with every Ubuntu and Debian release. Accept any version from 60 to 99 instead of a hand-written list that
+# goes stale: the ones that do not exist simply never match.
+ICU=""
+for version in $(seq 99 -1 60); do
+  ICU="${ICU:+${ICU} | }libicu${version}"
+done
+
 cat > "${ROOT}/DEBIAN/control" <<CONTROL
 Package: dgdev.printserver
 Version: ${VERSION}
@@ -69,7 +77,7 @@ Installed-Size: ${SIZE_KB}
 Section: utils
 Priority: optional
 Homepage: https://github.com/dgastaldo/DgDevelopment.PrintServer
-Depends: libc6, libgcc-s1, libstdc++6, zlib1g, libssl3 | libssl3t64 | libssl1.1, libicu76 | libicu74 | libicu72 | libicu70 | libicu67, cups-client
+Depends: libc6, libgcc-s1, libstdc++6, zlib1g, libssl3 | libssl3t64 | libssl1.1, ${ICU}, cups-client
 Recommends: libreoffice-core
 Description: Mini print server that watches a folder and sends the files to a printer
  PrintServer watches a folder, queues the files in a persistent queue and sends
