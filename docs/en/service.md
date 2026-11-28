@@ -69,6 +69,22 @@ It installs `/Library/LaunchDaemons/com.printserver.plist` and loads it. The pro
 sudo launchctl print system/com.printserver
 ```
 
+### The .pkg package
+
+Every release also publishes `DgDev.PrintServer-<version>-arm64.pkg` (Apple silicon) and `-x64.pkg` (Intel). It installs the binary in `/opt/printserver/current` (the same path as the script), the daemon `/Library/LaunchDaemons/com.printserver.plist` and the script `/opt/printserver/uninstall.sh`; it creates `/Library/Application Support/PrintServer/appsettings.json` (only if it does not exist) and the folder `/var/printserver/inbox`, then loads the service.
+
+```bash
+sudo installer -pkg DgDev.PrintServer-1.8.0-arm64.pkg -target /
+```
+
+The package is **not signed or notarized**: macOS blocks it when you open it by double-clicking. Open it with right-click > Open (or System Settings > Privacy & Security > Open Anyway), or use `installer` from a terminal as above. An upgrade is done by installing the new package over the old one.
+
+Removal: `sudo /opt/printserver/uninstall.sh` stops the service and removes the program; the configuration, the queue database and the inbox folder stay. Use the package **or** `install-service.sh`/`update.sh`, not both.
+
+### Homebrew
+
+The `dgdev-printserver` formula (in `deploy/homebrew`) installs the binary as a Homebrew user service (`brew services start dgdev-printserver`). It needs a public tap: the steps to publish it are in `deploy/homebrew/README.md`.
+
 ## Windows
 
 From PowerShell as administrator:
