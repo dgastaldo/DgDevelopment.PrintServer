@@ -118,7 +118,7 @@ jobs:
           wix extension add -g WixToolset.Util.wixext/5.0.2
           New-Item -ItemType Directory packages | Out-Null
           wix build -arch x64 -ext WixToolset.Util.wixext `
-            -d "SourceDir=$PWD\publish\printserver-win-x64" -d "Version=$version" `
+            -d "SourceDir=$PWD\publish\printserver-win-x64" -d "ConfigDir=$PWD\deploy\packaging\windows" -d "Version=$version" `
             -o "packages\DgDev.PrintServer-$version-x64.msi" deploy\packaging\windows\PrintServer.wxs
 
       - name: Install, check the service and uninstall

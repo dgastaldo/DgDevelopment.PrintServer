@@ -1,7 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <!--
     DgDev.PrintServer installer (WiX v5). Build with:
-      wix build -arch x64 -ext WixToolset.Util.wixext -d SourceDir=<publish folder> -d Version=<x.y.z> PrintServer.wxs
+      wix build -arch x64 -ext WixToolset.Util.wixext -d SourceDir=<publish folder> -d ConfigDir=<this folder> -d Version=<x.y.z> PrintServer.wxs
     Installs the published files in "Program Files\PrintServer", registers the PrintServer Windows service
     (automatic start, restart after a failure, LocalSystem) and puts an example configuration in
     "%ProgramData%\PrintServer" together with the inbox folder. The configuration and the data are never
@@ -61,7 +61,7 @@
 
     <ComponentGroup Id="MachineData" Directory="DATAFOLDER">
       <Component Id="Configuration" NeverOverwrite="yes" Permanent="yes">
-        <File Id="MachineConfiguration" Name="appsettings.json" Source="appsettings.json" KeyPath="yes" />
+        <File Id="MachineConfiguration" Name="appsettings.json" Source="$(ConfigDir)\appsettings.json" KeyPath="yes" />
       </Component>
       <Component Id="Inbox" Directory="INBOXFOLDER" Guid="6f2d8e44-0b13-4c7a-8d55-92a1c3e7b604" Permanent="yes">
         <CreateFolder />
