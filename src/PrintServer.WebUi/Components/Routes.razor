@@ -1,0 +1,19 @@
+@inject UiText T
+
+<Router AppAssembly="typeof(Routes).Assembly">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
+            <NotAuthorized>
+                <main class="page">
+                    <h1>@T["Error.AccessDenied.Title"]</h1>
+                    <p>@T["Error.AccessDenied.Text"]</p>
+                </main>
+            </NotAuthorized>
+        </AuthorizeRouteView>
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(MainLayout)">
+            <main class="page"><h1>@T["Error.NotFound"]</h1></main>
+        </LayoutView>
+    </NotFound>
+</Router>

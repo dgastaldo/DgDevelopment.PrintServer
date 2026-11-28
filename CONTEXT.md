@@ -1,27 +1,29 @@
-# Mini Print Server — Contesto del progetto
+[Italiano](CONTEXT.it.md) · **English**
 
-Riferimento per lo sviluppo: obiettivi, vincoli e scelte tecniche. Struttura rami e PR: vedi `BRANCHING.md`.
+# Mini Print Server — Project context
 
-## Obiettivo
+Reference for development: goals, constraints and technical choices. Branch and PR structure: see `BRANCHING.md` (in Italian).
 
-Un **mini print server** che inoltra lavori di stampa e gestisce le code.
+## Goal
 
-1. Un file viene posizionato in una **cartella** monitorata.
-2. Il server lo rileva, lo mette in **coda** e lo invia alla stampante.
-3. Il sistema **tiene traccia** di cosa fa (stato di ogni lavoro, errori, storico).
+A **mini print server** that forwards print jobs and manages queues.
 
-## Vincoli
+1. A file is placed in a watched **folder**.
+2. The server detects it, puts it in a **queue** and sends it to the printer.
+3. The system **keeps track** of what it does (state of every job, errors, history).
 
-- **Multipiattaforma**: Windows, macOS, Ubuntu (Linux).
-- **C#** con **ASP.NET Core 10** (`net10.0`).
-- **Repository GitHub pubblico**, riutilizzabile da terzi.
-- **Licenza**: AGPL-3.0.
+## Constraints
 
-## Architettura
+- **Cross-platform**: Windows, macOS, Ubuntu (Linux).
+- **C#** with **ASP.NET Core 10** (`net10.0`).
+- **Public GitHub repository**, reusable by third parties.
+- **License**: AGPL-3.0.
 
-### Livello intermedio per piattaforma (iniezione di dipendenze)
+## Architecture
 
-Watcher, coda e web UI non conoscono il sistema operativo; la parte di piattaforma sta dietro un'interfaccia scelta all'avvio.
+### Per-platform intermediate layer (dependency injection)
+
+The watcher, the queue and the web UI do not know the operating system; the platform part sits behind an interface chosen at startup.
 
 ```csharp
 public interface IPrinterBackend
@@ -39,68 +41,75 @@ else if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
     builder.Services.AddSingleton<IPrinterBackend, CupsBackend>();
 ```
 
-| Backend | Piattaforme | Note |
+| Backend | Platforms | Notes |
 |---|---|---|
-| `CupsBackend` | macOS, Ubuntu | `lp`/`lpstat` via `Process` con `ArgumentList` (mai stringhe concatenate: i nomi file sono input non fidato). |
-| `WindowsSpoolerBackend` | Windows | `[SupportedOSPlatform("windows")]`; `winspool.drv` o `System.Printing`. Evitare `ShellExecute` con verbo "print". |
-| `IppBackend` | Tutte | Implementazione propria del protocollo IPP, senza librerie esterne; stampanti di rete e ripiego. Selezionabile da `appsettings.json`. |
-| `FakePrinterBackend` | Test | Testa coda, tentativi e stati senza stampante. |
+| `CupsBackend` | macOS, Ubuntu | `lp`/`lpstat` through `Process` with `ArgumentList` (never concatenated strings: file names are untrusted input). |
+| `WindowsSpoolerBackend` | Windows | `[SupportedOSPlatform("windows")]`; `winspool.drv` or `System.Printing`. Avoid `ShellExecute` with the "print" verb. |
+| `IppBackend` | All | Own implementation of the IPP protocol, with no external libraries; network printers and fallback. Selectable from `appsettings.json`. |
+| `FakePrinterBackend` | Tests | Tests the queue, attempts and states without a printer. |
 
-Gli stati dei backend sono normalizzati in un `JobStatus` comune (in coda, in stampa, completato, errore).
+Backend states are normalized into a common `JobStatus` (queued, printing, completed, error).
 
-### Componenti
+### Components
 
-1. **Watcher della cartella** (`FileSystemWatcher` in un `BackgroundService`): attende stabilità di dimensione e data di modifica; filtra estensioni e temporanei; polling di riserva (eventi duplicati/persi, cartelle di rete SMB/NFS, limiti inotify).
-2. **Coda persistente**: SQLite + EF Core, tabella `jobs` (id, percorso, hash, stampante, stato, tentativi, errore, timestamp creazione/inizio/fine). Stati `in_attesa` → `in_stampa` → `completato` / `fallito`. All'avvio i lavori `in_stampa` tornano in coda; l'hash evita doppie stampe; passaggio watcher → worker con `System.Threading.Channels`.
-3. **Worker di stampa**: un lavoro alla volta (o uno per stampante) via `IPrinterBackend`; retry con attesa crescente (3 tentativi) poi `fallito`; sposta il file in `processati/` o `errori/`.
-4. **Tracciamento e interfaccia**: log su file con rotazione + tabella `jobs` come storico; pagina web di stato (Minimal API + Blazor/Razor Pages) con SignalR; eventuale CLI (`stato`, `coda`, `riprova <id>`).
+1. **Folder watcher** (`FileSystemWatcher` in a `BackgroundService`): waits for size and modification time to be stable; filters extensions and temporary files; polling with `UsePolling` (duplicate/lost events, SMB/NFS network folders, inotify limits), and automatically when events are not available. A first-level subfolder = a printer; `portrait`/`landscape`/`one-sided`/`two-sided-long-edge`/`two-sided-short-edge` subfolders set orientation and duplex. Details in `docs/en/watcher.md`.
+2. **Persistent queue** (`PrintServer.Queue`): SQLite + EF Core with migrations, `jobs` table (id, origin, name, paths, SHA-256 hash, printer, format, print options, state, attempts, error, timestamps). States `pending` → `converting` → `printing` → `completed` / `failed` / `stalled` (and `cancelled`). File key: folder, name, creation date and hash; an active duplicate goes to `duplicates/`, a new version replaces the pending job. The file moves to `processing/` at once. A job that has been printing for more than an hour without problems reported by the printer goes to `stalled/`. At startup the queue realigns by asking the backend; watcher → queue hand-off with `System.Threading.Channels`. Details in `docs/en/queue.md`.
+3. **Print worker** (`JobProcessor` + `JobProcessingService`): one job at a time per printer, printers in parallel, through `IPrinterBackend`; 5 attempts with exponential back-off (30 s, 1, 2, 4 min) then `failed`; moves the file to `processed/` or `errors/`; a missing printer or file fails at once; at every round it checks the state of printing jobs and the stall rule. Details in `docs/en/queue.md`.
+4. **Tracking and interface**: log + `jobs` table as history; a status web page (Blazor Server, `PrintServer.WebUi`) in English and Italian, with OIDC sign-in through DgDevelopment.Identity and view/manage/add permissions (`docs/en/webui.md`); a CLI is planned (`status`, `queue`, `retry <id>`).
 
-### Esecuzione e distribuzione
+### Running and distribution
 
-- Servizio: `UseWindowsService()`, `UseSystemd()`, `launchd` su macOS.
+- Service: `AddWindowsService()`, `AddSystemd()`, `launchd` on macOS; files and scripts in `deploy/service`, described in `docs/en/service.md`. The service scripts speak English or Italian.
 - `dotnet publish` self-contained single-file: `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`.
-- Installer: `.deb`, `.pkg`/Homebrew, `.msi`.
+- Installers: `.deb`, `.pkg`/Homebrew, `.msi`.
 
-### Punti delicati
+### Delicate points
 
-- **Formati**: i PDF si inviano direttamente via IPP/CUPS; Word/immagini vanno convertiti. Su Windows può servire un renderer.
-- **Più stampanti**: una cartella (o sottocartella) per stampante.
-- **Firewall e permessi**: una porta in ascolto può generare avvisi su Windows/macOS.
-- **Test**: su tre piattaforme e con stampanti diverse; i driver sono la parte imprevedibile.
-- Analizzatore **CA1416** attivo per chiamate a API Windows fuori da controlli di piattaforma.
+- **Formats**: PDFs are sent directly through IPP/CUPS; Word, Excel, PowerPoint, OpenDocument, RTF and text are converted to PDF with LibreOffice (external process, `docs/en/conversion.md`); images with PDFsharp (AGPL-3.0, declared in code).
+- **Several printers**: one folder (or subfolder) per printer.
+- **Firewall and permissions**: a listening port can raise warnings on Windows/macOS.
+- **Tests**: on three platforms and with different printers; drivers are the unpredictable part.
+- **CA1416** analyzer enabled for calls to Windows APIs outside platform checks.
+- **HTTPS**: the page works over plain HTTP; for use from other computers put a reverse proxy with HTTPS in front (nginx example in `docs/en/webui.md`).
 
-## Licenza
+## License
 
-Codice pubblico sotto **AGPL-3.0** (`LICENSE`), che copre anche l'uso via rete (quindi l'interfaccia web).
+Public code under the **AGPL-3.0** (`LICENSE`), which also covers network use (so the web interface).
 
-- Verificare la licenza di ogni dipendenza (`THIRD-PARTY-NOTICES.md`); attenzione a librerie PDF commerciali e a strumenti GPL come SumatraPDF.
+- Check the license of every dependency (`THIRD-PARTY-NOTICES.md`, in Italian); beware of commercial PDF libraries and of GPL tools such as SumatraPDF. PDFsharp 6.5 is AGPL-3.0-only, compatible with the project, and `AGPL-3.0-only` is in `allowed-licenses.json`.
 
-## Branch Strategy
+## Branch strategy
 
-Catena `develop → personal → docs → integration → main`, feature/fix → `develop` con PR + squash (1 approvazione), commit Conventional Commits, rilasci con release-please. Dettagli in `BRANCHING.md`.
+Chain `develop → personal → docs → integration → main`, feature/fix → `develop` with a PR + squash (1 approval), Conventional Commits, releases with release-please. Details in `BRANCHING.md` (in Italian).
 
 ## Roadmap
 
-Ogni voce è un ramo `feature/*` → `develop`:
+Each item is a `feature/*` branch → `develop`:
 
-- [x] `repo-bootstrap` (questo documento, template)
-- [x] `ci-pipeline` (workflow 01–09, release-please, una release per ambiente)
-- [x] `solution-scaffold` — soluzione .NET 10 (Worker + web)
+- [x] `repo-bootstrap` (this document, templates)
+- [x] `ci-pipeline` (workflows 01–09, release-please, one release per environment)
+- [x] `solution-scaffold` — .NET 10 solution (Worker + web)
 - [x] `printer-backend-abstraction` — `IPrinterBackend` + `FakePrinterBackend`
-- [ ] `folder-watcher` — stabilità file + polling di riserva
-- [ ] `sqlite-job-queue` — coda SQLite/EF Core, ripresa dopo riavvio
-- [ ] `print-worker` — retry, `processati/`/`errori/`
+- [x] `folder-watcher` — file stability + fallback polling
+- [x] `sqlite-job-queue` — SQLite/EF Core queue, recovery after restart
+- [x] `print-worker` — retries, `processed/`/`errors/`
 - [x] `ipp-backend`, [x] `cups-backend`, [x] `windows-spooler-backend`
-- [ ] `status-web-ui` — pagina di stato + SignalR
-- [ ] `service-hosting` — Windows Service / systemd / launchd
-- [ ] `cli`
+- [x] `print-options` — orientation and duplex from subfolders (`landscape`, `two-sided-long-edge`, …) down to the backends
+- [x] `printer-status` — printer problems (paper, toner, jam, door, error, offline) from the three backends
+- [x] `document-conversion` — documents and images converted to PDF before printing
+- [x] `status-web-ui` — Blazor Server status page, sign-in with DgDevelopment.Identity, retry/cancel/add
+- [x] `service-hosting` — Windows Service / systemd / launchd
+- [x] `i18n` — web page, install and update scripts, and documentation (`docs/en/`) in English and Italian; keys and names in English
 - [ ] `publish-and-installers`
+- [ ] `cli`
 
-## Note per AI / LLM
+## Notes for AI / LLM
 
-- Non aggiungere commenti nel codice se non richiesto.
-- Seguire le convenzioni esistenti.
-- Non introdurre dipendenze senza verificarne prima la licenza (compatibilità con AGPL-3.0).
-- I `.csproj` devono usare `TargetFramework` `net10.0`.
-- Mai committare configurazioni sensibili (connection string, chiavi).
-- Nomi di file e percorsi sono input non fidato: mai concatenarli in comandi di shell.
+- Do not add code comments unless asked.
+- Follow the existing conventions.
+- Do not introduce dependencies without checking their license first (compatibility with AGPL-3.0).
+- `.csproj` files must use `TargetFramework` `net10.0`.
+- Never commit sensitive configuration (connection strings, keys).
+- File names and paths are untrusted input: never concatenate them into shell commands.
+- Commit messages and pull request titles and descriptions are written in English only.
+- Installer and package names use `DgDev.PrintServer` (lowercase where the format requires it: the Debian package is `dgdev.printserver`); the service, the user and the folders stay `printserver`.
