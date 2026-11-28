@@ -1,5 +1,82 @@
 # Changelog
 
+## [1.8.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.7.0...server-v1.8.0) (2026-11-28)
+
+
+### Features
+
+* build a .deb package for Linux amd64 and arm64 ([#95](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/95)) ([344f500](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/344f5006a21a5fb2e404aeb16bef9e302340f35d))
+* build a Windows MSI and ship the service installer in the zip ([#96](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/96)) ([ecc748a](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/ecc748a9f86bc704949af5caa28d800554271678))
+* build an unsigned macOS .pkg and a Homebrew formula ([#97](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/97)) ([ad65b9c](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/ad65b9cd1520a558381dd71aebebc709b5bef4ab))
+* print the installer and update script messages in English or Italian ([#79](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/79)) ([391752e](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/391752e5ca6d00770abad6749b15a4c47e1e2f79))
+* put the page language in the address and document nginx ([#93](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/93)) ([4f9ce81](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/4f9ce81d8f5e343e4fa8150b1897f95de65356af))
+* show the status page in English or Italian ([#78](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/78)) ([2be4080](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/2be40803e0958bc28306dbb4bb810e4628a02ebf))
+* use English names for queue folders, option folders and job states ([#77](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/77)) ([4aba15c](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/4aba15c113fd30a345a62355532fcb940137e7d0))
+
+
+### Bug Fixes
+
+* resolve the remaining SonarCloud findings ([#87](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/87)) ([e426de3](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/e426de30d686666af6aa0c44ea8a3156a02c2b25))
+
+## [1.7.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.6.0...server-v1.7.0) (2026-11-21)
+
+
+### Features
+
+* add the status web page with Identity login ([#75](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/75)) ([783ed0a](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/783ed0a22bd1c33a7c6e3c42f0fd90f98d2e9a1a))
+* cancel, retry and query jobs, and submit files from code ([#74](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/74)) ([a87b5a3](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/a87b5a33070ddc4b60a7abc73f180b514ab42574))
+* convert documents and images to PDF before printing ([#71](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/71)) ([eb02827](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/eb028270f07257553227c2c9304bacacd7716689))
+
+
+### Bug Fixes
+
+* resolve the remaining SonarCloud findings on develop ([#76](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/76)) ([d538b7b](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/d538b7b249b1ab510f528af03731bccc6d78d2a2))
+
+## [1.6.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.5.0...server-v1.6.0) (2026-11-21)
+
+
+### Features
+
+* run as a Windows service, systemd unit and launchd daemon ([#69](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/69)) ([a3abd3b](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/a3abd3b71257dca913afb7cb9d2cc23733f05fd8))
+
+## [1.5.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.4.0...server-v1.5.0) (2026-11-21)
+
+
+### Features
+
+* add the print worker ([#63](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/63)) ([a2caf3d](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/a2caf3daab04ff6875f580050e88f45617b10b4d))
+* choose orientation and duplex from option subfolders ([#65](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/65)) ([119543d](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/119543db694d7de080c3d6d26247507218d02729))
+* report printer problems from the CUPS, IPP and spooler backends ([#64](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/64)) ([1d9bcdb](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/1d9bcdb02143480253a7b0aac9460d81df610ec5))
+
+## [1.4.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.3.0...server-v1.4.0) (2026-11-19)
+
+
+### Features
+
+* add the SQLite job queue ([#53](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/53)) ([fb51dae](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/fb51dae3acca74ed9951eefa60a9c58c19e0b52e))
+
+
+### Bug Fixes
+
+* simplify the watcher loops flagged by SonarCloud ([#51](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/51)) ([222b5a4](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/222b5a471bda3d28263c48b128ef03c14c2cd406))
+
+## [1.3.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.2.2...server-v1.3.0) (2026-11-18)
+
+
+### Features
+
+* add the folder watcher ([#48](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/48)) ([61997c1](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/61997c1dca2e9a45bafceb416bf4c42cdcfe7d20))
+
+## [1.2.2](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.2.1...server-v1.2.2) (2026-11-18)
+
+
+### Bug Fixes
+
+* address the remaining SonarCloud findings ([b7133a4](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/b7133a41fa0ef4f919df3b23959d224e9e68ad5f))
+* address the remaining SonarCloud findings ([66cbaaa](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/66cbaaaec34ebd6d2314847014273229b9836280))
+* configure the awaited RunAsync call to satisfy CA2007 ([31fa05a](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/31fa05a8d42468eb78f2d6b3e092e6299c44ff98))
+* keep Kill void and document the swallowed exception instead of returning an unused bool ([b9e51d4](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/b9e51d4652558a567a0d7f8355e81c5c821b5f29))
+
 ## [1.2.1](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.2.0...server-v1.2.1) (2026-11-13)
 
 

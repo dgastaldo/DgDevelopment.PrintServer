@@ -1,0 +1,27 @@
+#!/bin/sh
+# Runs after the files are unpacked. Creates the service user and the inbox, then starts the service.
+set -e
+
+# With dpkg --root (image builds, tests) there is no real system to configure.
+if [ -n "${DPKG_ROOT:-}" ]; then
+  exit 0
+fi
+
+case "$1" in
+  configure)
+    if ! getent passwd printserver >/dev/null 2>&1; then
+      adduser --system --group --home /var/lib/printserver --no-create-home --shell /usr/sbin/nologin printserver >/dev/null
+    fi
+    # The inbox named in the example configuration; the service must be able to write in it.
+    install -d -o printserver -g printserver -m 0775 /var/printserver/inbox
+
+    if [ -d /run/systemd/system ]; then
+      systemctl daemon-reload || true
+      systemctl enable printserver.service >/dev/null 2>&1 || true
+      # A restart on upgrade, a first start on install.
+      systemctl restart printserver.service || true
+    fi
+    ;;
+esac
+
+exit 0
