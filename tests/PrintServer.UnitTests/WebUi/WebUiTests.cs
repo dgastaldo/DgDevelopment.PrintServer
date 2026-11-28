@@ -157,6 +157,55 @@ public sealed class WebUiTests : IDisposable
         Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task BehindAReverseProxyTheForwardedSchemeAndHostAreUsed()
+    {
+        // What nginx does: it terminates HTTPS and calls the server over HTTP with Host and X-Forwarded-Proto.
+        using var client = Create(IPAddress.Loopback, oidc: true, ("ForwardedHeaders_Enabled", "true"));
+        using var language = new HttpRequestMessage(HttpMethod.Get, new Uri("http://localhost/language?culture=it"));
+        language.Headers.Add("X-Forwarded-Proto", "https");
+        using var login = new HttpRequestMessage(HttpMethod.Get, new Uri("http://localhost/login"));
+        login.Headers.Host = "printserver.example.test";
+        login.Headers.Add("X-Forwarded-Proto", "https");
+
+        using var languageResponse = await client.SendAsync(language);
+        using var loginResponse = await client.SendAsync(login);
+
+        Assert.Contains("secure", Assert.Single(languageResponse.Headers.GetValues("Set-Cookie")), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(HttpStatusCode.Redirect, loginResponse.StatusCode);
+        Assert.Contains(
+            "redirect_uri=https%3A%2F%2Fprintserver.example.test%2Fsignin-oidc",
+            loginResponse.Headers.Location!.OriginalString,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ForwardedHeadersAreTrustedFromAnyAddressWhenEnabled()
+    {
+        // Documented caveat: ASPNETCORE_FORWARDEDHEADERS_ENABLED trusts every sender, so the port must only be reachable by the proxy.
+        using var client = Create(IPAddress.Parse("203.0.113.5"), oidc: true, ("ForwardedHeaders_Enabled", "true"));
+        using var login = new HttpRequestMessage(HttpMethod.Get, new Uri("http://localhost/login"));
+        login.Headers.Host = "printserver.example.test";
+        login.Headers.Add("X-Forwarded-Proto", "https");
+
+        using var response = await client.SendAsync(login);
+
+        Assert.Contains("redirect_uri=https%3A%2F%2Fprintserver.example.test", response.Headers.Location!.OriginalString, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WithoutForwardedHeadersTheServerKeepsTheSchemeItWasCalledWith()
+    {
+        using var client = Create(IPAddress.Loopback, oidc: true);
+        using var login = new HttpRequestMessage(HttpMethod.Get, new Uri("http://localhost/login"));
+        login.Headers.Host = "printserver.example.test";
+        login.Headers.Add("X-Forwarded-Proto", "https");
+
+        using var response = await client.SendAsync(login);
+
+        Assert.Contains("redirect_uri=http%3A%2F%2Fprintserver.example.test%2Fsignin-oidc", response.Headers.Location!.OriginalString, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("/language?culture=fr&returnUrl=%2Fjobs", "/jobs")]
     [InlineData("/language?returnUrl=%2Fjobs", "/jobs")]

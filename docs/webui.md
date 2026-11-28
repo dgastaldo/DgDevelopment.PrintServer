@@ -81,6 +81,45 @@ I testi stanno in `src/PrintServer.WebUi/Resources/Strings.resx` (inglese) e `St
 
 Il server ascolta dove dice `Urls` (vedi [servizio di sistema](service.html)); l'esempio usa `http://127.0.0.1:5000`. Per usare la pagina da altri computer metti davanti un proxy con HTTPS e passa gli header di inoltro (variabile `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`): gli indirizzi di ritorno del provider si costruiscono da quelli della richiesta. Su HTTP semplice l'accesso funziona ma password e sessione viaggiano in chiaro.
 
+### Dietro nginx con HTTPS
+
+Con nginx davanti, il certificato (ad esempio emesso da step CA) sta solo su nginx; il server resta in HTTP su `127.0.0.1`. Esempio di configurazione di nginx:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name printserver.example.com;
+
+    ssl_certificate     /etc/nginx/tls/printserver.crt;
+    ssl_certificate_key /etc/nginx/tls/printserver.key;
+
+    client_max_body_size 30m;
+
+    location / {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 1h;
+        proxy_buffering off;
+    }
+}
+```
+
+- **Intestazioni di inoltro:** nel servizio imposta `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` (con systemd: `sudo systemctl edit printserver` e, sotto `[Service]`, `Environment=ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`). Così il server vede lo schema `https` e l'indirizzo vero, e l'indirizzo di ritorno del provider (`https://printserver.example.com/signin-oidc`) e il flag `Secure` dei cookie sono corretti. È provato con un test.
+- **WebSocket:** la pagina è Blazor Server e parla con il server su una connessione WebSocket: servono `Upgrade`/`Connection`, `proxy_http_version 1.1` e un `proxy_read_timeout` lungo, altrimenti la pagina smette di aggiornarsi dopo un minuto.
+- **Chi può raggiungere il server:** con quell'impostazione il server si fida delle intestazioni `X-Forwarded-*` di chiunque gli parli. Tieni `Urls` su `127.0.0.1` (nginx sulla stessa macchina) o chiudi la porta con un firewall a tutti tranne nginx; non usare questa impostazione nella modalità sola lettura da `localhost` (vedi sopra) se la porta è raggiungibile da altri.
+- **Certificato da step CA:** si ottiene con `step ca certificate printserver.example.com printserver.crt printserver.key` (o con un provisioner ACME) e va rinnovato (`step ca renew`) ricaricando nginx dopo ogni rinnovo. L'orologio del server e la CA radice devono essere fidati dai browser dei client.
+- **Se nginx è su un'altra macchina:** metti `Urls` su un indirizzo raggiungibile (ad esempio `http://0.0.0.0:5000`) e limita la porta con un firewall al solo indirizzo di nginx.
+
 ## Limiti noti
 
 - **Non provato con un'istanza reale di DgDevelopment.Identity:** l'accesso è stato provato con un provider OIDC finto (codice, PKCE, nonce, permessi nel token) e leggendo il codice del provider. Cose da controllare al primo uso: che gli indirizzi di ritorno siano registrati, che l'emittente sia uguale a `Authority` e che i permessi arrivino nel token di accesso.
