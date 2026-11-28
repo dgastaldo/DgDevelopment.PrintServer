@@ -112,3 +112,4 @@ Each item is a `feature/*` branch → `develop`:
 - Never commit sensitive configuration (connection strings, keys).
 - File names and paths are untrusted input: never concatenate them into shell commands.
 - Commit messages and pull request titles and descriptions are written in English only.
+- Installer and package names use `DgDev.PrintServer` (lowercase where the format requires it: the Debian package is `dgdev.printserver`); the service, the user and the folders stay `printserver`.

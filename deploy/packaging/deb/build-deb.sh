@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds printserver_<version>_<arch>.deb from a self-contained publish folder.
+# Builds dgdev.printserver_<version>_<arch>.deb from a self-contained publish folder.
 #
 #   build-deb.sh <publish-dir> <version> <rid> <output-dir>
 #
@@ -7,6 +7,9 @@
 #   version      package version, for example 1.8.0
 #   rid          linux-x64 or linux-arm64
 #   output-dir   where the .deb is written
+#
+# The package is called dgdev.printserver (Debian names are lowercase); the service, the user and the
+# folders keep the name printserver.
 #
 # Layout (the same as deploy/service and the update scripts, so both can coexist):
 #   /opt/printserver/current/        the published files
@@ -58,7 +61,7 @@ done
 SIZE_KB="$(du -sk --exclude=DEBIAN "${ROOT}" | cut -f1)"
 
 cat > "${ROOT}/DEBIAN/control" <<CONTROL
-Package: printserver
+Package: dgdev.printserver
 Version: ${VERSION}
 Architecture: ${ARCH}
 Maintainer: Daniele Gastaldo <daniele.gastaldo.1991@outlook.it>
@@ -78,6 +81,6 @@ Description: Mini print server that watches a folder and sends the files to a pr
 CONTROL
 
 mkdir -p "${OUTPUT_DIR}"
-OUT="${OUTPUT_DIR}/printserver_${VERSION}_${ARCH}.deb"
+OUT="${OUTPUT_DIR}/dgdev.printserver_${VERSION}_${ARCH}.deb"
 dpkg-deb --root-owner-group --build "${ROOT}" "${OUT}" >/dev/null
 echo "${OUT}"

@@ -70,10 +70,10 @@ public sealed class DebPackageTests : IDisposable
         var (code, output) = await BuildAsync("1.8.0", rid);
 
         Assert.Equal(0, code);
-        var deb = Path.Combine(_directory, "out", $"printserver_1.8.0_{architecture}.deb");
+        var deb = Path.Combine(_directory, "out", $"dgdev.printserver_1.8.0_{architecture}.deb");
         Assert.True(File.Exists(deb), output);
         var (_, control) = await RunAsync("dpkg-deb", "-f", deb);
-        Assert.Contains("Package: printserver", control, StringComparison.Ordinal);
+        Assert.Contains("Package: dgdev.printserver", control, StringComparison.Ordinal);
         Assert.Contains("Version: 1.8.0", control, StringComparison.Ordinal);
         Assert.Contains($"Architecture: {architecture}", control, StringComparison.Ordinal);
         Assert.Contains("cups-client", control, StringComparison.Ordinal);
@@ -89,7 +89,7 @@ public sealed class DebPackageTests : IDisposable
         }
 
         await BuildAsync("1.8.0", "linux-x64");
-        var deb = Path.Combine(_directory, "out", "printserver_1.8.0_amd64.deb");
+        var deb = Path.Combine(_directory, "out", "dgdev.printserver_1.8.0_amd64.deb");
 
         var (_, listing) = await RunAsync("dpkg-deb", "-c", deb);
         var (_, conffiles) = await RunAsync("dpkg-deb", "-I", deb, "conffiles");
@@ -111,7 +111,7 @@ public sealed class DebPackageTests : IDisposable
         }
 
         await BuildAsync("1.8.0", "linux-x64");
-        var deb = Path.Combine(_directory, "out", "printserver_1.8.0_amd64.deb");
+        var deb = Path.Combine(_directory, "out", "dgdev.printserver_1.8.0_amd64.deb");
         var extracted = Path.Combine(_directory, "control");
 
         await RunAsync("dpkg-deb", "-e", deb, extracted);

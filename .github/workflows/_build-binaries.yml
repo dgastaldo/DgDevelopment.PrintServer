@@ -103,7 +103,7 @@ jobs:
           merge-multiple: true
 
       - name: Compute SHA256SUMS
-        run: cd dist && sha256sum printserver-* printserver_* > SHA256SUMS
+        run: cd dist && sha256sum printserver-* dgdev.printserver_* > SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         with:

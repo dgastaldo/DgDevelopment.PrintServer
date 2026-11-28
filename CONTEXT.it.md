@@ -112,3 +112,4 @@ Ogni voce è un ramo `feature/*` → `develop`:
 - Mai committare configurazioni sensibili (connection string, chiavi).
 - Nomi di file e percorsi sono input non fidato: mai concatenarli in comandi di shell.
 - I messaggi di commit e i titoli e le descrizioni delle PR si scrivono solo in inglese.
+- I nomi di installer e pacchetti usano `DgDev.PrintServer` (minuscolo dove il formato lo richiede: il pacchetto Debian è `dgdev.printserver`); servizio, utente e cartelle restano `printserver`.

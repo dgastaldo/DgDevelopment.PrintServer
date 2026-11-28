@@ -47,15 +47,15 @@ journalctl -u printserver -f
 
 ### The .deb package
 
-Every release also publishes a `.deb` package (`printserver_<version>_amd64.deb` and `_arm64.deb`) among the files of the GitHub release. It is the alternative to the script and the bare binary: it installs everything by itself.
+Every release also publishes a `.deb` package (`dgdev.printserver_<version>_amd64.deb` and `_arm64.deb`) among the files of the GitHub release. It is the alternative to the script and the bare binary: it installs everything by itself.
 
 ```bash
-sudo apt install ./printserver_1.8.0_amd64.deb
+sudo apt install ./dgdev.printserver_1.8.0_amd64.deb
 ```
 
 The package puts the binary in `/opt/printserver/current` (the same path as the script), the unit in `/lib/systemd/system/printserver.service` and the example configuration in `/etc/printserver/appsettings.json`; it creates the `printserver` user and the `/var/printserver/inbox` folder, then enables and starts the service. Edit the configuration and restart (`sudo systemctl restart printserver`): the next upgrade does not overwrite the file (dpkg only asks what to do if it also changed in the package). It depends on `cups-client` and on the .NET libraries (ICU, OpenSSL) and recommends LibreOffice for documents.
 
-Removal: `sudo apt remove printserver` stops the service and removes the files; the configuration, the queue database and the inbox folder stay (even with `purge`), so no data is lost. Use the package **or** `install-service.sh`/`update.sh`, not both: they use the same paths.
+Removal: `sudo apt remove dgdev.printserver` stops the service and removes the files; the configuration, the queue database and the inbox folder stay (even with `purge`), so no data is lost. Use the package **or** `install-service.sh`/`update.sh`, not both: they use the same paths.
 
 ## macOS (launchd)
 
