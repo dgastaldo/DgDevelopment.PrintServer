@@ -1,16 +1,30 @@
 using System.Globalization;
-using Microsoft.Extensions.Localization;
+using Microsoft.AspNetCore.Components;
 using PrintServer.Core.Printing;
 using PrintServer.Core.Queue;
 
 namespace PrintServer.WebUi;
 
-/// <summary>Everything the page writes in words: looks the text up in the current culture (English by default, Italian available).</summary>
-public sealed class UiText(IStringLocalizer<Strings> localizer)
+/// <summary>
+/// Everything the page writes in words, in the language of the address being shown (English by default, Italian under
+/// <c>/it</c>). The language is read from the address each time, so it needs no cookie and no culture on the thread.
+/// </summary>
+public sealed class UiText(NavigationManager navigation)
 {
-    public string this[string key] => localizer[key].Value;
+    public string Language => UiLanguage.FromPath(navigation.ToBaseRelativePath(navigation.Uri));
 
-    public string Format(string key, params object[] arguments) => localizer[key, arguments].Value;
+    private CultureInfo Culture => CultureInfo.GetCultureInfo(Language);
+
+    public string this[string key] => Strings.Manager.GetString(key, Culture) ?? key;
+
+    public string Format(string key, params object[] arguments) => string.Format(Culture, this[key], arguments);
+
+    /// <summary>An address inside the page, in the current language (<c>/jobs</c> becomes <c>/it/jobs</c> in Italian).</summary>
+    public string Link(string path) => UiLanguage.Link(Language, path);
+
+    /// <summary>The address of the page being shown, in another language.</summary>
+    public string SwitchTo(string language) =>
+        UiLanguage.Link(language, UiLanguage.Strip(navigation.ToBaseRelativePath(navigation.Uri)));
 
     public string StateLabel(JobState state) => state switch
     {
@@ -81,14 +95,14 @@ public sealed class UiText(IStringLocalizer<Strings> localizer)
         return string.Join(this["Options.Separator"], parts);
     }
 
-    public static string When(DateTimeOffset? value) =>
-        value is null ? "-" : value.Value.ToLocalTime().ToString("G", CultureInfo.CurrentCulture);
+    public string When(DateTimeOffset? value) =>
+        value is null ? "-" : value.Value.ToLocalTime().ToString("G", Culture);
 
-    public static string Size(long bytes) => bytes switch
+    public string Size(long bytes) => bytes switch
     {
-        < 1024 => string.Create(CultureInfo.CurrentCulture, $"{bytes} B"),
-        < 1024 * 1024 => string.Create(CultureInfo.CurrentCulture, $"{bytes / 1024.0:0.#} KB"),
-        _ => string.Create(CultureInfo.CurrentCulture, $"{bytes / 1024.0 / 1024.0:0.#} MB"),
+        < 1024 => string.Create(Culture, $"{bytes} B"),
+        < 1024 * 1024 => string.Create(Culture, $"{bytes / 1024.0:0.#} KB"),
+        _ => string.Create(Culture, $"{bytes / 1024.0 / 1024.0:0.#} MB"),
     };
 
     private void AddIssue(List<string> parts, PrinterIssues issues, PrinterIssues flag, string key)

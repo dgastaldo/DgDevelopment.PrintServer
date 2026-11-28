@@ -163,9 +163,7 @@ public sealed class WebUiServicesTests
     [InlineData(JobState.Cancelled, "Annullato")]
     public void StatesAreAvailableInItalian(JobState state, string label)
     {
-        using var scope = new CultureScope("it");
-
-        Assert.Equal(label, TestText.Create().StateLabel(state));
+        Assert.Equal(label, TestText.Create("/it/").StateLabel(state));
     }
 
     [Fact]
@@ -179,24 +177,23 @@ public sealed class WebUiServicesTests
         Assert.Equal("Landscape, Two-sided (long edge)", text.Options(new PrintOptions(PageOrientation.Landscape, DuplexMode.TwoSidedLongEdge)));
         Assert.Equal("Portrait, One-sided", text.Options(new PrintOptions(PageOrientation.Portrait, DuplexMode.OneSided)));
         Assert.Equal("Two-sided (short edge)", text.Options(new PrintOptions(PageOrientation.Default, DuplexMode.TwoSidedShortEdge)));
-        Assert.Equal("-", UiText.When(null));
-        Assert.Equal("10 B", UiText.Size(10));
-        Assert.Equal("1.5 KB", UiText.Size(1536));
-        Assert.Equal("2 MB", UiText.Size(2 * 1024 * 1024));
+        Assert.Equal("-", text.When(null));
+        Assert.Equal("10 B", text.Size(10));
+        Assert.Equal("1.5 KB", text.Size(1536));
+        Assert.Equal("2 MB", text.Size(2 * 1024 * 1024));
     }
 
     [Fact]
     public void ValuesFollowTheCultureInItalian()
     {
-        using var scope = new CultureScope("it");
-        var text = TestText.Create();
+        var text = TestText.Create("/it/jobs");
 
         Assert.Equal("Predefinita", text.Printer(null));
         Assert.Equal("Orizzontale, Fronte e retro (lato lungo)", text.Options(new PrintOptions(PageOrientation.Landscape, DuplexMode.TwoSidedLongEdge)));
         Assert.Equal("Verticale, Solo fronte", text.Options(new PrintOptions(PageOrientation.Portrait, DuplexMode.OneSided)));
         Assert.Equal("Predefinite", text.Options(PrintOptions.Default));
-        Assert.Equal("21/11/2026", UiText.When(new DateTimeOffset(2026, 11, 21, 12, 0, 0, TimeSpan.Zero))[..10]);
-        Assert.Equal("1,5 KB", UiText.Size(1536));
+        Assert.Equal("21/11/2026", text.When(new DateTimeOffset(2026, 11, 21, 12, 0, 0, TimeSpan.Zero))[..10]);
+        Assert.Equal("1,5 KB", text.Size(1536));
     }
 
     [Fact]
@@ -218,16 +215,15 @@ public sealed class WebUiServicesTests
     [Fact]
     public void ItalianProblemsAreListedInWords()
     {
-        using var scope = new CultureScope("it");
         var all = new PrinterInfo("P", false, PrinterAvailability.Offline, PrinterIssues.PaperOut | PrinterIssues.TonerOut | PrinterIssues.PaperJam | PrinterIssues.DoorOpen | PrinterIssues.Error);
 
-        Assert.Equal("Non disponibile, Carta esaurita, Toner esaurito, Carta inceppata, Sportello aperto, Errore", TestText.Create().Issues(all));
+        Assert.Equal("Non disponibile, Carta esaurita, Toner esaurito, Carta inceppata, Sportello aperto, Errore", TestText.Create("/it").Issues(all));
     }
 
     [Fact]
     public void EveryTextExistsInBothLanguagesWithEnglishKeys()
     {
-        var manager = new System.Resources.ResourceManager("PrintServer.WebUi.Resources.Strings", typeof(Strings).Assembly);
+        var manager = new System.Resources.ResourceManager("PrintServer.WebUi.Resources.Strings", typeof(UiText).Assembly);
         var english = KeysOf(manager.GetResourceSet(System.Globalization.CultureInfo.InvariantCulture, createIfNotExists: true, tryParents: false)!);
         var italian = KeysOf(manager.GetResourceSet(new System.Globalization.CultureInfo("it"), createIfNotExists: true, tryParents: false)!);
 
@@ -242,14 +238,55 @@ public sealed class WebUiServicesTests
             set.Cast<System.Collections.DictionaryEntry>().ToDictionary(entry => (string)entry.Key, entry => (string)entry.Value!);
     }
 
-    [Fact]
-    public void TheStringsMarkerOnlyExistsToNameTheResources()
+    [Theory]
+    [InlineData("/", "en", "/")]
+    [InlineData("/jobs", "en", "/jobs")]
+    [InlineData("/jobs?state=Failed", "en", "/jobs?state=Failed")]
+    [InlineData("/it", "it", "/")]
+    [InlineData("/it/", "it", "/")]
+    [InlineData("/it/jobs", "it", "/jobs")]
+    [InlineData("/IT/jobs/5?x=1", "it", "/jobs/5?x=1")]
+    [InlineData("/italy/jobs", "en", "/italy/jobs")]
+    [InlineData("/jobs/it", "en", "/jobs/it")]
+    [InlineData("/en/jobs", "en", "/en/jobs")]
+    public void TheLanguageIsReadFromTheAddress(string path, string language, string withoutPrefix)
     {
-        // The marker is never created by the page; it is a type argument for IStringLocalizer<T>.
-        var marker = Activator.CreateInstance(typeof(Strings), nonPublic: true);
+        ArgumentNullException.ThrowIfNull(path);
+        var relative = path.TrimStart('/');
 
-        Assert.NotNull(marker);
-        Assert.Equal("Resources", Strings.ResourcesPath);
+        Assert.Equal(language, UiLanguage.FromPath(relative));
+        Assert.Equal(withoutPrefix, UiLanguage.Strip(relative));
+        Assert.Equal(language, TestText.Create(path).Language);
+    }
+
+    [Theory]
+    [InlineData("en", "/jobs", "/jobs")]
+    [InlineData("en", "/", "/")]
+    [InlineData("it", "/jobs", "/it/jobs")]
+    [InlineData("it", "/", "/it")]
+    [InlineData("fr", "/jobs", "/jobs")]
+    public void LinksCarryTheLanguagePrefixExceptInEnglish(string language, string path, string expected)
+    {
+        Assert.Equal(expected, UiLanguage.Link(language, path));
+        Assert.Throws<ArgumentNullException>(() => UiLanguage.Link(null!, path));
+        Assert.Throws<ArgumentNullException>(() => UiLanguage.Link(language, null!));
+        Assert.Throws<ArgumentNullException>(() => UiLanguage.FromPath(null!));
+        Assert.Throws<ArgumentNullException>(() => UiLanguage.Strip(null!));
+    }
+
+    [Theory]
+    [InlineData("/jobs", "en", "/jobs")]
+    [InlineData("/jobs", "it", "/it/jobs")]
+    [InlineData("/it/jobs?state=Failed", "en", "/jobs?state=Failed")]
+    [InlineData("/it/jobs?state=Failed", "it", "/it/jobs?state=Failed")]
+    [InlineData("/it", "en", "/")]
+    [InlineData("/", "it", "/it")]
+    public void TheSwitchKeepsThePageAndTheQuery(string current, string target, string expected)
+    {
+        var text = TestText.Create(current);
+
+        Assert.Equal(expected, text.SwitchTo(target));
+        Assert.Equal(text.Language == "it" ? "/it/jobs" : "/jobs", text.Link("/jobs"));
     }
 
     [Fact]

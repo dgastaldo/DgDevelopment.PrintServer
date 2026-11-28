@@ -218,8 +218,8 @@ public sealed class WebUiComponentTests
     [Fact]
     public async Task ThePagesAreAvailableInItalian()
     {
-        using var scope = new CultureScope("it");
         using var env = new WebUiEnvironment(true, WebUiEnvironment.Add);
+        env.Navigation.At("/it/jobs");
         env.Queue.Backend.Printers.Add(new PrinterInfo("Office", IsDefault: true, PrinterAvailability.Ready));
 
         var dashboard = await env.RenderAsync<Dashboard>();
@@ -233,17 +233,25 @@ public sealed class WebUiComponentTests
         Assert.Contains("solo lettura", layout, StringComparison.Ordinal);
         Assert.Contains("Aggiungi file", add, StringComparison.Ordinal);
         Assert.Contains("Fronte e retro (lato corto)", add, StringComparison.Ordinal);
+        Assert.Contains("href=\"/it/jobs\"", layout, StringComparison.Ordinal);
+        Assert.Contains("href=\"/it\"", layout, StringComparison.Ordinal);
+        Assert.Contains("href=\"/it/jobs?state=Pending\"", dashboard, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task TheLayoutOffersBothLanguagesAndComesBackToTheSamePage()
+    [Theory]
+    [InlineData("/jobs", "/jobs", "/it/jobs")]
+    [InlineData("/it/jobs?state=Failed", "/jobs?state=Failed", "/it/jobs?state=Failed")]
+    [InlineData("/", "/", "/it")]
+    public async Task TheLayoutOffersBothLanguagesOnTheSamePage(string current, string english, string italian)
     {
+        ArgumentNullException.ThrowIfNull(current);
         using var env = new WebUiEnvironment(true, WebUiEnvironment.View);
+        env.Navigation.At(current);
 
         var html = await env.RenderAsync<MainLayout>(new() { ["Body"] = (Microsoft.AspNetCore.Components.RenderFragment)(_ => { }) });
 
-        Assert.Contains("href=\"/language?culture=en&amp;returnUrl=%2F", html, StringComparison.Ordinal);
-        Assert.Contains("href=\"/language?culture=it&amp;returnUrl=%2F", html, StringComparison.Ordinal);
+        Assert.Contains($"href=\"{english}\" data-enhance-nav=\"false\" lang=\"en\"", html.Replace("&amp;", "&", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains($"href=\"{italian}\" data-enhance-nav=\"false\" lang=\"it\"", html.Replace("&amp;", "&", StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
     [Fact]

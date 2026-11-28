@@ -73,9 +73,9 @@ Files added from the page have a fixed limit of 25 MB each (not configurable); t
 
 ## Language
 
-The page is available in **English** (the default) and **Italian**. The language is chosen automatically from the browser's (`Accept-Language`); the **EN** and **IT** links at the top right fix it and remember it for a year in a cookie (`.AspNetCore.Culture`). Unknown languages fall back to English.
+The page is available in **English** (the default) and **Italian**, and the language lives in the address: English has no prefix (`/`, `/jobs`, `/jobs/<id>`, `/add`), Italian has `/it` in front (`/it`, `/it/jobs`, …). There is no cookie and the browser's language does not matter: whoever opens `/` sees English. The **EN** and **IT** links at the top right lead to the same page in the other language, and an address can be shared as it is. An unknown prefix (`/fr/jobs`) gives a 404.
 
-The texts live in `src/PrintServer.WebUi/Resources/Strings.resx` (English) and `Strings.it.resx` (Italian). The keys are in English (`State.Pending`, `Action.Retry`, …), so even a text that has not been translated yet stays understandable. To add a language: a new `Strings.<code>.resx` with the same keys (a test checks that the keys match) and the code in `WebUiServiceCollectionExtensions.Languages`.
+The texts live in `src/PrintServer.WebUi/Resources/Strings.resx` (English) and `Strings.it.resx` (Italian). The keys are in English (`State.Pending`, `Action.Retry`, …), so even a text that has not been translated yet stays understandable. To add a language: a new `Strings.<code>.resx` with the same keys (a test checks that the keys match), the code in `UiLanguage.Supported` and the routes with that prefix on the pages (`@page "/<code>/jobs"` and so on).
 
 ## HTTPS and address
 

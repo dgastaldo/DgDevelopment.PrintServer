@@ -23,12 +23,12 @@ else
             @foreach (var job in Jobs)
             {
                 <tr>
-                    <td><a href="/jobs/@job.Id">@job.FileName</a></td>
+                    <td><a href="@T.Link($"/jobs/{job.Id}")">@job.FileName</a></td>
                     <td>@T.Printer(job.PrinterName)</td>
                     <td>@T.Options(job.Options)</td>
                     <td><span class="badge @Display.StateClass(job.State)">@T.StateLabel(job.State)</span></td>
                     <td>@job.Attempts</td>
-                    <td>@UiText.When(job.CreatedAt)</td>
+                    <td>@T.When(job.CreatedAt)</td>
                     <td class="err">@job.LastError</td>
                     <AuthorizeView Policy="@WebUiPermissions.ManagePolicy">
                         <td class="actions">

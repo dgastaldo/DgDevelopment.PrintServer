@@ -1,4 +1,5 @@
 @page "/add"
+@page "/it/add"
 @attribute [Authorize(Policy = WebUiPermissions.AddPolicy)]
 @inject QueueView View
 @inject WebUiActions Actions
@@ -44,7 +45,7 @@
         <p>
             <InputFile OnChange="UploadAsync" multiple accept="@Accept" />
         </p>
-        <p class="note">@T.Format("Add.Note", string.Join(", ", View.AcceptedExtensions), UiText.Size(WebUiOptions.UploadSizeLimit))</p>
+        <p class="note">@T.Format("Add.Note", string.Join(", ", View.AcceptedExtensions), T.Size(WebUiOptions.UploadSizeLimit))</p>
         @foreach (var line in _results)
         {
             <p class="banner @(line.Failed ? "bad" : "")">@line.Text</p>

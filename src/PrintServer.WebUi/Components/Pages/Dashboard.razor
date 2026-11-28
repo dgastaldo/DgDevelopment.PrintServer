@@ -1,4 +1,5 @@
 @page "/"
+@page "/it"
 @inject QueueView View
 
 <main class="page">
@@ -15,7 +16,7 @@
     <section class="cards">
         @foreach (var state in Display.AllStates)
         {
-            <a class="card @Display.StateClass(state)" href="/jobs?state=@state">
+            <a class="card @Display.StateClass(state)" href="@T.Link("/jobs")?state=@state">
                 <span class="n">@Count(state)</span>
                 <span>@T.StateLabel(state)</span>
             </a>

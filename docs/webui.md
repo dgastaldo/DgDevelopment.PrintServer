@@ -73,9 +73,9 @@ Le aggiunte dalla pagina hanno un limite fisso di 25 MB per file (non configurab
 
 ## Lingua
 
-La pagina è disponibile in **inglese** (predefinita) e **italiano**. La lingua si sceglie da sola in base a quella del browser (`Accept-Language`); i link **EN** e **IT** in alto a destra la fissano e la ricordano per un anno in un cookie (`.AspNetCore.Culture`). Le lingue sconosciute ricadono sull'inglese.
+La pagina è disponibile in **inglese** (predefinita) e **italiano**, e la lingua sta nell'indirizzo: l'inglese non ha prefisso (`/`, `/jobs`, `/jobs/<id>`, `/add`), l'italiano ha `/it` davanti (`/it`, `/it/jobs`, …). Non c'è nessun cookie e la lingua del browser non conta: chi apre `/` vede l'inglese. I link **EN** e **IT** in alto a destra portano alla stessa pagina nell'altra lingua, e un indirizzo si può condividere così com'è. Un prefisso sconosciuto (`/fr/jobs`) dà 404.
 
-I testi stanno in `src/PrintServer.WebUi/Resources/Strings.resx` (inglese) e `Strings.it.resx` (italiano). Le chiavi sono in inglese (`State.Pending`, `Action.Retry`, …), così anche un testo non ancora tradotto resta comprensibile. Per aggiungere una lingua: un nuovo `Strings.<codice>.resx` con le stesse chiavi (un test verifica che le chiavi coincidano) e il codice in `WebUiServiceCollectionExtensions.Languages`.
+I testi stanno in `src/PrintServer.WebUi/Resources/Strings.resx` (inglese) e `Strings.it.resx` (italiano). Le chiavi sono in inglese (`State.Pending`, `Action.Retry`, …), così anche un testo non ancora tradotto resta comprensibile. Per aggiungere una lingua: un nuovo `Strings.<codice>.resx` con le stesse chiavi (un test verifica che le chiavi coincidano), il codice in `UiLanguage.Supported` e le rotte con quel prefisso nelle pagine (`@page "/<codice>/jobs"` e così via).
 
 ## HTTPS e indirizzo
 
