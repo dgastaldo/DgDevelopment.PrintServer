@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.8.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.7.0...server-v1.8.0) (2026-11-28)
+
+
+### Features
+
+* build a .deb package for Linux amd64 and arm64 ([#95](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/95)) ([344f500](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/344f5006a21a5fb2e404aeb16bef9e302340f35d))
+* build a Windows MSI and ship the service installer in the zip ([#96](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/96)) ([ecc748a](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/ecc748a9f86bc704949af5caa28d800554271678))
+* build an unsigned macOS .pkg and a Homebrew formula ([#97](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/97)) ([ad65b9c](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/ad65b9cd1520a558381dd71aebebc709b5bef4ab))
+* print the installer and update script messages in English or Italian ([#79](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/79)) ([391752e](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/391752e5ca6d00770abad6749b15a4c47e1e2f79))
+* put the page language in the address and document nginx ([#93](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/93)) ([4f9ce81](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/4f9ce81d8f5e343e4fa8150b1897f95de65356af))
+* show the status page in English or Italian ([#78](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/78)) ([2be4080](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/2be40803e0958bc28306dbb4bb810e4628a02ebf))
+* use English names for queue folders, option folders and job states ([#77](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/77)) ([4aba15c](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/4aba15c113fd30a345a62355532fcb940137e7d0))
+
+
+### Bug Fixes
+
+* resolve the remaining SonarCloud findings ([#87](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/87)) ([e426de3](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/e426de30d686666af6aa0c44ea8a3156a02c2b25))
+
 ## [1.7.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.6.0...server-v1.7.0) (2026-11-21)
 
 
