@@ -4,7 +4,7 @@
 
 Cross-platform mini print server (Windows, macOS, Linux): it watches a folder, puts the files in a persistent queue and sends them to the printer.
 
-- Context and architecture: [CONTEXT.md](https://github.com/dgastaldo/DgDevelopment.PrintServer/blob/develop/CONTEXT.md) (in Italian)
+- Context and architecture: [CONTEXT.md](https://github.com/dgastaldo/DgDevelopment.PrintServer/blob/develop/CONTEXT.md)
 - Branching strategy: [BRANCHING.md](https://github.com/dgastaldo/DgDevelopment.PrintServer/blob/develop/BRANCHING.md) (in Italian)
 - Printer backends: [configuration and limits](backends.html)
 - Watched folder: [configuration and behavior](watcher.html)

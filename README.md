@@ -1,13 +1,15 @@
+[Italiano](README.it.md) · **English**
+
 # PrintServer
 
-Mini print server multipiattaforma (Windows, macOS, Linux) in C# / ASP.NET Core 10: osserva una cartella, mette i file in una coda persistente (SQLite) e li invia alla stampante, tenendo traccia di stato, errori e storico.
+Cross-platform mini print server (Windows, macOS, Linux) in C# / ASP.NET Core 10: it watches a folder, puts the files in a persistent queue (SQLite) and sends them to the printer, keeping track of state, errors and history.
 
-> Stato: in fase di avvio. Vedi `CONTEXT.md` per architettura e roadmap, `BRANCHING.md` per il flusso di lavoro.
+> Status: under active development. See `CONTEXT.md` for the architecture and the roadmap, and `BRANCHING.md` (in Italian) for the workflow. The documentation site is available in English and Italian (`docs/`).
 
-## Licenza
+## License
 
-Distribuito con licenza **GNU AGPL-3.0** (`LICENSE`), che include l'obbligo di pubblicare il codice anche per l'uso via rete.
+Distributed under the **GNU AGPL-3.0** (`LICENSE`), which includes the obligation to publish the source code for network use as well.
 
-## Contribuire
+## Contributing
 
-Branch e commit seguono `BRANCHING.md`.
+Branches and commits follow `BRANCHING.md`. Commit messages and pull request descriptions are written in English.
