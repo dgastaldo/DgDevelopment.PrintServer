@@ -77,7 +77,12 @@ public sealed class DebPackageTests : IDisposable
         Assert.Contains("Version: 1.8.0", control, StringComparison.Ordinal);
         Assert.Contains($"Architecture: {architecture}", control, StringComparison.Ordinal);
         Assert.Contains("cups-client", control, StringComparison.Ordinal);
-        Assert.Contains("libicu", control, StringComparison.Ordinal);
+        Assert.Contains("cups-client", control, StringComparison.Ordinal);
+        Assert.Matches(@"libicu99 \| libicu98 \|", control);
+        foreach (var version in new[] { 78, 76, 74, 72, 70, 67, 60 })
+        {
+            Assert.Contains($"libicu{version}", control, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
