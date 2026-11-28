@@ -62,9 +62,25 @@ public sealed partial class DocsTranslationTests
         Assert.All(Directory.GetFiles(Path.Combine(Docs(), "en"), "*.md"), file => Assert.Contains(Path.GetFileName(file), italian));
     }
 
+    [Theory]
+    [InlineData("README")]
+    [InlineData("CONTEXT")]
+    public void TheRootDocumentsExistInEnglishAndItalian(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var root = Path.GetDirectoryName(Docs())!;
+        var english = File.ReadAllText(Path.Combine(root, $"{name}.md"));
+        var italian = File.ReadAllText(Path.Combine(root, $"{name}.it.md"));
+
+        Assert.StartsWith($"[Italiano]({name}.it.md) · **English**", english, StringComparison.Ordinal);
+        Assert.StartsWith($"**Italiano** · [English]({name}.md)", italian, StringComparison.Ordinal);
+        Assert.Equal(Heading().Count(italian), Heading().Count(english));
+        Assert.Equal(Fence().Count(italian), Fence().Count(english));
+    }
+
     private static string[] Targets(string text, bool withLanguageLink) =>
         [.. Link().Matches(text)
-            .Select(match => match.Groups["target"].Value.Split('#')[0])
+            .Select(match => match.Groups["target"].Value.Split('#')[0].Replace(".it.md", ".md", StringComparison.Ordinal))
             .Where(target => withLanguageLink || !(target.StartsWith("en/", StringComparison.Ordinal) || target.StartsWith("../", StringComparison.Ordinal)))
             .Order(StringComparer.Ordinal)];
 }
