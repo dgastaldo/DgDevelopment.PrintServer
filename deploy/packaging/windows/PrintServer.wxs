@@ -1,0 +1,76 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <!--
+    DgDev.PrintServer installer (WiX v5). Build with:
+      wix build -arch x64 -ext WixToolset.Util.wixext -d SourceDir=<publish folder> -d Version=<x.y.z> PrintServer.wxs
+    Installs the published files in "Program Files\PrintServer", registers the PrintServer Windows service
+    (automatic start, restart after a failure, LocalSystem) and puts an example configuration in
+    "%ProgramData%\PrintServer" together with the inbox folder. The configuration and the data are never
+    overwritten or removed. Use the MSI or deploy\service\install-service.ps1, not both. The script and the
+    example configuration that travel inside the zip are not part of the MSI.
+  -->
+  <Package
+      Name="DgDev.PrintServer"
+      Manufacturer="DgDev"
+      Version="$(Version)"
+      UpgradeCode="3b9a5c1e-7d44-4f0a-9a62-5e1d0c2f8b71"
+      Scope="perMachine"
+      InstallerVersion="500"
+      Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of DgDev.PrintServer is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="PrintServer" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="DATAFOLDER" Name="PrintServer">
+        <Directory Id="INBOXFOLDER" Name="inbox" />
+      </Directory>
+    </StandardDirectory>
+
+    <ComponentGroup Id="ServiceFiles" Directory="INSTALLFOLDER">
+      <Component Id="HostExecutable">
+        <File Id="PrintServerHost" Source="$(SourceDir)\PrintServer.Host.exe" KeyPath="yes" />
+        <ServiceInstall
+            Id="PrintServerService"
+            Name="PrintServer"
+            DisplayName="PrintServer"
+            Description="Watches a folder and sends the files to a printer."
+            Type="ownProcess"
+            Start="auto"
+            ErrorControl="normal"
+            Account="LocalSystem"
+            Vital="yes">
+          <util:ServiceConfig
+              FirstFailureActionType="restart"
+              SecondFailureActionType="restart"
+              ThirdFailureActionType="restart"
+              RestartServiceDelayInSeconds="5"
+              ResetPeriodInDays="1" />
+        </ServiceInstall>
+        <ServiceControl Id="PrintServerControl" Name="PrintServer" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+      </Component>
+      <Files Include="$(SourceDir)\**">
+        <Exclude Files="$(SourceDir)\PrintServer.Host.exe" />
+        <Exclude Files="$(SourceDir)\install-service.ps1" />
+        <Exclude Files="$(SourceDir)\appsettings.example.json" />
+      </Files>
+    </ComponentGroup>
+
+    <ComponentGroup Id="MachineData" Directory="DATAFOLDER">
+      <Component Id="Configuration" NeverOverwrite="yes" Permanent="yes">
+        <File Id="MachineConfiguration" Name="appsettings.json" Source="appsettings.json" KeyPath="yes" />
+      </Component>
+      <Component Id="Inbox" Directory="INBOXFOLDER" Guid="6f2d8e44-0b13-4c7a-8d55-92a1c3e7b604" Permanent="yes">
+        <CreateFolder />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Main" Title="DgDev.PrintServer" Level="1">
+      <ComponentGroupRef Id="ServiceFiles" />
+      <ComponentGroupRef Id="MachineData" />
+    </Feature>
+  </Package>
+</Wix>
