@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs before the files are removed: stop the service on removal and on upgrade.
+set -e
+
+if [ -n "${DPKG_ROOT:-}" ]; then
+  exit 0
+fi
+
+case "$1" in
+  remove | upgrade | deconfigure)
+    if [ -d /run/systemd/system ]; then
+      systemctl stop printserver.service || true
+    fi
+    ;;
+esac
+
+exit 0

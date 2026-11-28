@@ -45,6 +45,18 @@ systemctl status printserver
 journalctl -u printserver -f
 ```
 
+### Pacchetto .deb
+
+Ogni release pubblica anche un pacchetto `.deb` (`dgdev.printserver_<versione>_amd64.deb` e `_arm64.deb`) tra i file della release GitHub. È l'alternativa allo script e al binario: installa tutto da solo.
+
+```bash
+sudo apt install ./dgdev.printserver_1.8.0_amd64.deb
+```
+
+Il pacchetto mette il binario in `/opt/printserver/current` (lo stesso percorso dello script), l'unit in `/lib/systemd/system/printserver.service` e la configurazione di esempio in `/etc/printserver/appsettings.json`; crea l'utente `printserver` e la cartella `/var/printserver/inbox`, poi abilita e avvia il servizio. Modifica la configurazione e riavvia (`sudo systemctl restart printserver`): al prossimo aggiornamento il file non viene sovrascritto (dpkg chiede cosa fare solo se è cambiato anche nel pacchetto). Dipende da `cups-client` e dalle librerie di .NET (ICU, OpenSSL) e raccomanda LibreOffice per i documenti.
+
+Rimozione: `sudo apt remove dgdev.printserver` ferma il servizio e toglie i file; la configurazione, il database della coda e la cartella di ingresso restano (anche con `purge`), così non si perdono dati. Usa il pacchetto **oppure** `install-service.sh`/`update.sh`, non entrambi: usano gli stessi percorsi.
+
 ## macOS (launchd)
 
 ```bash
