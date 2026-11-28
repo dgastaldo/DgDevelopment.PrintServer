@@ -11,5 +11,6 @@ Mini print server multipiattaforma (Windows, macOS, Linux): osserva una cartella
 - Coda dei lavori: [stati, cartelle e ripresa](queue.html)
 - Conversione dei documenti: [formati, LibreOffice e errori](conversion.html)
 - Pagina web di stato: [accesso, permessi e azioni](webui.html)
+- Installer e pacchetti: [quale scegliere e come installare](installers.html)
 - Servizio di sistema: [installazione e configurazione](service.html)
 - Licenza: AGPL-3.0
