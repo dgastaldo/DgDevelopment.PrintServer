@@ -1,0 +1,11 @@
+#!/bin/sh
+# Runs before the files are copied: stop a running instance so that the binary can be replaced.
+# $3 is the target volume; anything but "/" is an image or a test, with no live system to touch.
+set -e
+
+if [ "${3:-/}" != "/" ]; then
+  exit 0
+fi
+
+launchctl bootout system/com.printserver >/dev/null 2>&1 || true
+exit 0
