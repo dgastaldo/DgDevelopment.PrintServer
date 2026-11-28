@@ -79,6 +79,25 @@ From PowerShell as administrator:
 
 It creates the `PrintServer` service with automatic start, pointing to `C:\ProgramData\PrintServer\current\PrintServer.Host.exe`, and sets automatic restart after a failure (the first and second time after 5 seconds, the third after 30). It runs as `LocalSystem`, which sees the printers installed on the computer; for another user use `-Credential`. Options: `-InstallDir`, `-ServiceName`, `-NoStart`, `-Language en|it` (otherwise `PRINTSERVER_LANG`, then the Windows display language). The log goes to the Windows event log.
 
+### MSI installer
+
+Every release also publishes `DgDev.PrintServer-<version>-x64.msi`. It installs in `C:\Program Files\PrintServer`, registers the `PrintServer` service (automatic start, restart after a failure, `LocalSystem`) and starts it; it puts an example configuration in `C:\ProgramData\PrintServer\appsettings.json` and creates the inbox folder `C:\ProgramData\PrintServer\inbox`. From PowerShell as administrator:
+
+```powershell
+msiexec /i DgDev.PrintServer-1.8.0-x64.msi /qn
+```
+
+Without `/qn` the installation shows the usual Windows window. The configuration and the data (queue database, inbox folder) are never overwritten or deleted, neither by an upgrade (just install the new MSI over it) nor by the uninstall (`msiexec /x …` or Windows Settings). The MSI is not signed: SmartScreen may show a warning. Use the MSI **or** the script, not both.
+
+### Zip and script
+
+Alternatively, the release's `printserver-win-x64.zip` contains the binary, `install-service.ps1` and `appsettings.example.json`. Extract it into `C:\ProgramData\PrintServer\current` and, from PowerShell as administrator, run the script from that folder:
+
+```powershell
+cd C:\ProgramData\PrintServer\current
+.\install-service.ps1
+```
+
 ## Updates and removal
 
 The update scripts in `deploy/personal` (also in English or Italian, according to `PRINTSERVER_LANG` or the system language) restart the service (`SERVICE_NAME` / `-ServiceName` with the same name used here) and, with `HEALTH_URL`, go back to the previous version if it does not answer. The health address is `/health`.

@@ -79,6 +79,25 @@ Da PowerShell come amministratore:
 
 Crea il servizio `PrintServer` con avvio automatico, che punta a `C:\ProgramData\PrintServer\current\PrintServer.Host.exe`, e imposta il riavvio automatico dopo un errore (la prima e la seconda volta dopo 5 secondi, la terza dopo 30). Gira come `LocalSystem`, che vede le stampanti installate sul computer; per un altro utente usa `-Credential`. Opzioni: `-InstallDir`, `-ServiceName`, `-NoStart`, `-Language en|it` (altrimenti `PRINTSERVER_LANG`, poi la lingua di Windows). Il log va nel registro eventi di Windows.
 
+### Installer MSI
+
+Ogni release pubblica anche `DgDev.PrintServer-<versione>-x64.msi`. Installa in `C:\Program Files\PrintServer`, registra il servizio `PrintServer` (avvio automatico, riavvio dopo un errore, `LocalSystem`) e lo avvia; mette una configurazione di esempio in `C:\ProgramData\PrintServer\appsettings.json` e crea la cartella di ingresso `C:\ProgramData\PrintServer\inbox`. Da PowerShell come amministratore:
+
+```powershell
+msiexec /i DgDev.PrintServer-1.8.0-x64.msi /qn
+```
+
+Senza `/qn` l'installazione mostra la finestra normale di Windows. La configurazione e i dati (database della coda, cartella di ingresso) non vengono mai sovrascritti né cancellati, né dall'aggiornamento (basta installare il nuovo MSI sopra) né dalla disinstallazione (`msiexec /x …` o Impostazioni di Windows). L'MSI non è firmato: SmartScreen può mostrare un avviso. Usa l'MSI **oppure** lo script, non entrambi.
+
+### Zip e script
+
+In alternativa, lo zip `printserver-win-x64.zip` della release contiene il binario, `install-service.ps1` e `appsettings.example.json`. Estrailo in `C:\ProgramData\PrintServer\current` e, da PowerShell come amministratore, lancia lo script da quella cartella:
+
+```powershell
+cd C:\ProgramData\PrintServer\current
+.\install-service.ps1
+```
+
 ## Aggiornamenti e rimozione
 
 Gli script di aggiornamento in `deploy/personal` (anch'essi in inglese o italiano, secondo `PRINTSERVER_LANG` o la lingua del sistema) riavviano il servizio (`SERVICE_NAME` / `-ServiceName` con lo stesso nome usato qui) e, con `HEALTH_URL`, tornano alla versione precedente se non risponde. L'indirizzo di salute è `/health`.
