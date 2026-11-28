@@ -87,4 +87,7 @@
   <data name="Error.NoBackend" xml:space="preserve"><value>No printer backend is configured.</value></data>
   <data name="Error.PrintersUnreadable" xml:space="preserve"><value>Cannot read the printers: {0}</value></data>
   <data name="Error.QueueUnreadable" xml:space="preserve"><value>Cannot read the queue: {0}</value></data>
+  <data name="Error.AccessDenied.Title" xml:space="preserve"><value>Access denied</value></data>
+  <data name="Error.AccessDenied.Text" xml:space="preserve"><value>Your user does not have permission for this page.</value></data>
+  <data name="Error.NotFound" xml:space="preserve"><value>Page not found</value></data>
 </root>

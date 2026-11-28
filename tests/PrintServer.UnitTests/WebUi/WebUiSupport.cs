@@ -41,6 +41,9 @@ internal sealed class FakeNavigationManager : NavigationManager
 {
     public FakeNavigationManager() => Initialize("http://localhost/", "http://localhost/");
 
+    /// <summary>Pretends the browser is at <paramref name="path"/> (for example <c>/it/jobs</c>).</summary>
+    public void At(string path) => Uri = "http://localhost" + path;
+
     protected override void NavigateToCore(string uri, NavigationOptions options)
     {
     }
@@ -54,6 +57,8 @@ internal sealed class WebUiEnvironment : IDisposable
 
     private readonly string _inbox = Path.Combine(Path.GetTempPath(), $"printserver-webui-{Guid.NewGuid():N}");
 
+    public FakeNavigationManager Navigation { get; } = new();
+
     public WebUiEnvironment(bool queueActive = true, params string[] permissions)
     {
         Directory.CreateDirectory(_inbox);
@@ -65,7 +70,7 @@ internal sealed class WebUiEnvironment : IDisposable
         services.AddLogging();
         services.AddAuthorization(authorization => WebUiAuthorization.AddPolicies(authorization, Options));
         services.AddSingleton<AuthenticationStateProvider>(Auth);
-        services.AddSingleton<NavigationManager>(new FakeNavigationManager());
+        services.AddSingleton<NavigationManager>(Navigation);
         services.AddSingleton<IJSRuntime>(new NoJavaScript());
         services.AddSingleton(Microsoft.Extensions.Options.Options.Create(Options));
         services.AddSingleton<IPrinterBackend>(Queue.Backend);
@@ -77,7 +82,6 @@ internal sealed class WebUiEnvironment : IDisposable
             services.AddSingleton<IJobSubmitter>(new FolderJobSubmitter(Microsoft.Extensions.Options.Options.Create(new WatcherOptions { Path = _inbox })));
         }
 
-        services.AddLocalization(localization => localization.ResourcesPath = Strings.ResourcesPath);
         services.AddScoped<UiText>();
         services.AddScoped<QueueView>();
         services.AddScoped<WebUiActions>();

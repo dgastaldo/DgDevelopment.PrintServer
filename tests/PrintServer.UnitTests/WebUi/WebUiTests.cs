@@ -111,65 +111,110 @@ public sealed class WebUiTests : IDisposable
     }
 
     [Fact]
-    public async Task ThePageIsInEnglishUnlessTheBrowserAsksForItalian()
+    public async Task BehindAReverseProxyTheForwardedSchemeAndHostAreUsed()
     {
-        using var client = Create(IPAddress.Loopback, oidc: false);
+        // What nginx does: it terminates HTTPS and calls the server over HTTP with Host and X-Forwarded-Proto.
+        using var client = Create(IPAddress.Loopback, oidc: true, ("ForwardedHeaders_Enabled", "true"));
+        using var login = new HttpRequestMessage(HttpMethod.Get, new Uri("http://localhost/login"));
+        login.Headers.Host = "printserver.example.test";
+        login.Headers.Add("X-Forwarded-Proto", "https");
 
-        var plain = await GetAsync(client, "/");
-        var italian = await GetAsync(client, "/", acceptLanguage: "it-IT,it;q=0.9,en;q=0.5");
-        var german = await GetAsync(client, "/", acceptLanguage: "de-DE");
+        using var loginResponse = await client.SendAsync(login);
 
-        Assert.Contains("<html lang=\"en\">", plain, StringComparison.Ordinal);
-        Assert.Contains("<h1>Status</h1>", plain, StringComparison.Ordinal);
-        Assert.Contains("<html lang=\"it\">", italian, StringComparison.Ordinal);
-        Assert.Contains("<h1>Stato</h1>", italian, StringComparison.Ordinal);
-        Assert.Contains("<h1>Status</h1>", german, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Redirect, loginResponse.StatusCode);
+        Assert.Contains(
+            "redirect_uri=https%3A%2F%2Fprintserver.example.test%2Fsignin-oidc",
+            loginResponse.Headers.Location!.OriginalString,
+            StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task TheLanguageLinkRemembersTheChoiceInACookie()
+    public async Task ForwardedHeadersAreTrustedFromAnyAddressWhenEnabled()
+    {
+        // Documented caveat: ASPNETCORE_FORWARDEDHEADERS_ENABLED trusts every sender, so the port must only be reachable by the proxy.
+        using var client = Create(IPAddress.Parse("203.0.113.5"), oidc: true, ("ForwardedHeaders_Enabled", "true"));
+        using var login = new HttpRequestMessage(HttpMethod.Get, new Uri("http://localhost/login"));
+        login.Headers.Host = "printserver.example.test";
+        login.Headers.Add("X-Forwarded-Proto", "https");
+
+        using var response = await client.SendAsync(login);
+
+        Assert.Contains("redirect_uri=https%3A%2F%2Fprintserver.example.test", response.Headers.Location!.OriginalString, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WithoutForwardedHeadersTheServerKeepsTheSchemeItWasCalledWith()
+    {
+        using var client = Create(IPAddress.Loopback, oidc: true);
+        using var login = new HttpRequestMessage(HttpMethod.Get, new Uri("http://localhost/login"));
+        login.Headers.Host = "printserver.example.test";
+        login.Headers.Add("X-Forwarded-Proto", "https");
+
+        using var response = await client.SendAsync(login);
+
+        Assert.Contains("redirect_uri=http%3A%2F%2Fprintserver.example.test%2Fsignin-oidc", response.Headers.Location!.OriginalString, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ThePageIsInEnglishAtTheRootAndInItalianUnderIt()
     {
         using var client = Create(IPAddress.Loopback, oidc: false);
 
-        using var response = await client.GetAsync(new Uri("/language?culture=it&returnUrl=%2Fjobs", UriKind.Relative));
+        var english = await GetAsync(client, "/");
+        var englishJobs = await GetAsync(client, "/jobs");
+        var italian = await GetAsync(client, "/it");
+        var italianJobs = await GetAsync(client, "/it/jobs");
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/jobs", response.Headers.Location!.OriginalString);
-        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
-        Assert.Contains(".AspNetCore.Culture=c%3Dit%7Cuic%3Dit", cookie, StringComparison.Ordinal);
+        Assert.Contains("<html lang=\"en\">", english, StringComparison.Ordinal);
+        Assert.Contains("<h1>Status</h1>", english, StringComparison.Ordinal);
+        Assert.Contains("<h1>Jobs</h1>", englishJobs, StringComparison.Ordinal);
+        Assert.Contains("<html lang=\"it\">", italian, StringComparison.Ordinal);
+        Assert.Contains("<h1>Stato</h1>", italian, StringComparison.Ordinal);
+        Assert.Contains("<h1>Lavori</h1>", italianJobs, StringComparison.Ordinal);
+        Assert.Contains("href=\"/it/jobs\"", italian, StringComparison.Ordinal);
+    }
 
-        var html = await GetAsync(client, "/", acceptLanguage: "en", cookie: ".AspNetCore.Culture=c%3Dit%7Cuic%3Dit");
-        Assert.Contains("<h1>Stato</h1>", html, StringComparison.Ordinal);
+    [Fact]
+    public async Task TheBrowserLanguageDoesNotChangeTheDefaultAndNoCookieIsSet()
+    {
+        using var client = Create(IPAddress.Loopback, oidc: false);
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/", UriKind.Relative));
+        request.Headers.TryAddWithoutValidation("Accept-Language", "it-IT,it;q=0.9");
+
+        using var response = await client.SendAsync(request);
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("<h1>Status</h1>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            response.Headers.TryGetValues("Set-Cookie", out var cookies) ? cookies : [],
+            cookie => cookie.Contains("Culture", StringComparison.OrdinalIgnoreCase));
     }
 
     [Theory]
-    [InlineData("/language?culture=fr&returnUrl=%2Fjobs", "/jobs")]
-    [InlineData("/language?returnUrl=%2Fjobs", "/jobs")]
-    [InlineData("/language?culture=en&returnUrl=https%3A%2F%2Fevil.example", "/")]
-    [InlineData("/language?culture=en&returnUrl=%2F%2Fevil.example", "/")]
-    [InlineData("/language?culture=EN", "/")]
-    public async Task OnlyKnownLanguagesAreStoredAndTheReturnAddressStaysLocal(string path, string expected)
+    [InlineData("/fr")]
+    [InlineData("/fr/jobs")]
+    [InlineData("/en/jobs")]
+    public async Task OtherLanguagePrefixesAreNotPages(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
         using var client = Create(IPAddress.Loopback, oidc: false);
 
         using var response = await client.GetAsync(new Uri(path, UriKind.Relative));
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal(expected, response.Headers.Location!.OriginalString);
-        var stored = response.Headers.TryGetValues("Set-Cookie", out var cookies) && cookies.Any();
-        Assert.Equal(path.Contains("culture=en", StringComparison.OrdinalIgnoreCase), stored);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
-    public async Task TheLanguageLinkWorksWithoutLoggingIn()
+    public async Task TheItalianPagesFollowTheSameAccessRules()
     {
-        using var client = Create(IPAddress.Loopback, oidc: true);
+        using var remote = Create(IPAddress.Parse("203.0.113.5"), oidc: false);
+        using var anonymous = Create(IPAddress.Loopback, oidc: true);
 
-        using var response = await client.GetAsync(new Uri("/language?culture=it", UriKind.Relative));
+        using var forbidden = await remote.GetAsync(new Uri("/it/jobs", UriKind.Relative));
+        using var challenge = await anonymous.GetAsync(new Uri("/it/jobs", UriKind.Relative));
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/", response.Headers.Location!.OriginalString);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, challenge.StatusCode);
     }
 
     [Fact]

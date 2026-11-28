@@ -1,9 +1,10 @@
 @page "/jobs/{Id:guid}"
+@page "/it/jobs/{Id:guid}"
 @inject QueueView View
 @inject WebUiActions Actions
 
 <main class="page">
-    <p><a href="/jobs">&larr; @T["Detail.Back"]</a></p>
+    <p><a href="@T.Link("/jobs")">&larr; @T["Detail.Back"]</a></p>
     @if (_message is not null)
     {
         <p class="banner @(_failed ? "bad" : "")">@_message</p>
@@ -24,12 +25,12 @@
             <dt>@T["Column.Printer"]</dt><dd>@T.Printer(_job.PrinterName)</dd>
             <dt>@T["Column.Options"]</dt><dd>@T.Options(_job.Options)</dd>
             <dt>@T["Column.Format"]</dt><dd>@_job.SourceFormat</dd>
-            <dt>@T["Column.Size"]</dt><dd>@UiText.Size(_job.FileSize)</dd>
+            <dt>@T["Column.Size"]</dt><dd>@T.Size(_job.FileSize)</dd>
             <dt>@T["Column.Attempts"]</dt><dd>@_job.Attempts</dd>
-            <dt>@T["Column.Created"]</dt><dd>@UiText.When(_job.CreatedAt)</dd>
-            <dt>@T["Column.Started"]</dt><dd>@UiText.When(_job.StartedAt)</dd>
-            <dt>@T["Column.Finished"]</dt><dd>@UiText.When(_job.FinishedAt)</dd>
-            <dt>@T["Column.NextAttempt"]</dt><dd>@UiText.When(_job.NextAttemptAt)</dd>
+            <dt>@T["Column.Created"]</dt><dd>@T.When(_job.CreatedAt)</dd>
+            <dt>@T["Column.Started"]</dt><dd>@T.When(_job.StartedAt)</dd>
+            <dt>@T["Column.Finished"]</dt><dd>@T.When(_job.FinishedAt)</dd>
+            <dt>@T["Column.NextAttempt"]</dt><dd>@T.When(_job.NextAttemptAt)</dd>
             <dt>@T["Column.Folder"]</dt><dd><code>@_job.OriginDirectory</code></dd>
             <dt>@T["Column.DocumentPath"]</dt><dd><code>@_job.DocumentPath</code></dd>
             <dt>@T["Column.Id"]</dt><dd><code>@_job.Id</code></dd>

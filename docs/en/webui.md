@@ -73,13 +73,52 @@ Files added from the page have a fixed limit of 25 MB each (not configurable); t
 
 ## Language
 
-The page is available in **English** (the default) and **Italian**. The language is chosen automatically from the browser's (`Accept-Language`); the **EN** and **IT** links at the top right fix it and remember it for a year in a cookie (`.AspNetCore.Culture`). Unknown languages fall back to English.
+The page is available in **English** (the default) and **Italian**, and the language lives in the address: English has no prefix (`/`, `/jobs`, `/jobs/<id>`, `/add`), Italian has `/it` in front (`/it`, `/it/jobs`, …). There is no cookie and the browser's language does not matter: whoever opens `/` sees English. The **EN** and **IT** links at the top right lead to the same page in the other language, and an address can be shared as it is. An unknown prefix (`/fr/jobs`) gives a 404.
 
-The texts live in `src/PrintServer.WebUi/Resources/Strings.resx` (English) and `Strings.it.resx` (Italian). The keys are in English (`State.Pending`, `Action.Retry`, …), so even a text that has not been translated yet stays understandable. To add a language: a new `Strings.<code>.resx` with the same keys (a test checks that the keys match) and the code in `WebUiServiceCollectionExtensions.Languages`.
+The texts live in `src/PrintServer.WebUi/Resources/Strings.resx` (English) and `Strings.it.resx` (Italian). The keys are in English (`State.Pending`, `Action.Retry`, …), so even a text that has not been translated yet stays understandable. To add a language: a new `Strings.<code>.resx` with the same keys (a test checks that the keys match), the code in `UiLanguage.Supported` and the routes with that prefix on the pages (`@page "/<code>/jobs"` and so on).
 
 ## HTTPS and address
 
 The server listens where `Urls` says (see [system service](service.html)); the example uses `http://127.0.0.1:5000`. To use the page from other computers put a proxy with HTTPS in front and pass the forwarding headers (the `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` variable): the provider's return addresses are built from the request's. Over plain HTTP sign-in works but the password and the session travel in the clear.
+
+### Behind nginx with HTTPS
+
+With nginx in front, the certificate (for example one issued by step CA) lives only on nginx; the server stays on HTTP at `127.0.0.1`. An example nginx configuration:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name printserver.example.com;
+
+    ssl_certificate     /etc/nginx/tls/printserver.crt;
+    ssl_certificate_key /etc/nginx/tls/printserver.key;
+
+    client_max_body_size 30m;
+
+    location / {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 1h;
+        proxy_buffering off;
+    }
+}
+```
+
+- **Forwarding headers:** set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` for the service (with systemd: `sudo systemctl edit printserver` and, under `[Service]`, `Environment=ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`). This way the server sees the `https` scheme and the real address, so the provider's return address (`https://printserver.example.com/signin-oidc`) and the cookies' `Secure` flag are right. It is covered by a test.
+- **WebSocket:** the page is Blazor Server and talks to the server over a WebSocket connection: you need `Upgrade`/`Connection`, `proxy_http_version 1.1` and a long `proxy_read_timeout`, otherwise the page stops refreshing after a minute.
+- **Who can reach the server:** with that setting the server trusts the `X-Forwarded-*` headers of anyone who talks to it. Keep `Urls` on `127.0.0.1` (nginx on the same machine) or close the port with a firewall to everyone except nginx; do not use this setting in the read-only-from-`localhost` mode (see above) if the port can be reached by others.
+- **Certificate from step CA:** obtained with `step ca certificate printserver.example.com printserver.crt printserver.key` (or an ACME provisioner) and renewed (`step ca renew`), reloading nginx after every renewal. The clients' browsers must trust the root CA.
+- **If nginx is on another machine:** put `Urls` on a reachable address (for example `http://0.0.0.0:5000`) and restrict the port with a firewall to nginx's address only.
 
 ## Known limits
 

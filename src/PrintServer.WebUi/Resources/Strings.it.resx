@@ -87,4 +87,7 @@
   <data name="Error.NoBackend" xml:space="preserve"><value>Nessun backend di stampa configurato.</value></data>
   <data name="Error.PrintersUnreadable" xml:space="preserve"><value>Impossibile leggere le stampanti: {0}</value></data>
   <data name="Error.QueueUnreadable" xml:space="preserve"><value>Impossibile leggere la coda: {0}</value></data>
+  <data name="Error.AccessDenied.Title" xml:space="preserve"><value>Accesso negato</value></data>
+  <data name="Error.AccessDenied.Text" xml:space="preserve"><value>Il tuo utente non ha il permesso per questa pagina.</value></data>
+  <data name="Error.NotFound" xml:space="preserve"><value>Pagina non trovata</value></data>
 </root>

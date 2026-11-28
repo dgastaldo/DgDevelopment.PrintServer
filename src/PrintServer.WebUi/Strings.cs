@@ -1,12 +1,9 @@
+using System.Resources;
+
 namespace PrintServer.WebUi;
 
-/// <summary>Marker for the localized strings of the web page. Keys are in English; the neutral resources are English too.</summary>
-public sealed class Strings
+/// <summary>The localized strings of the page. Keys are in English and so are the neutral resources; Italian is the translation.</summary>
+internal static class Strings
 {
-    private Strings()
-    {
-    }
-
-    /// <summary>Folder (inside the project) that holds the <c>Strings.*.resx</c> files.</summary>
-    public const string ResourcesPath = "Resources";
+    internal static ResourceManager Manager { get; } = new("PrintServer.WebUi.Resources.Strings", typeof(Strings).Assembly);
 }

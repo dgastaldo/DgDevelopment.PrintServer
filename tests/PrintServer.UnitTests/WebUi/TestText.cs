@@ -1,37 +1,22 @@
-using System.Globalization;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Components;
 using PrintServer.WebUi;
 
 namespace PrintServer.UnitTests.WebUi;
 
 internal static class TestText
 {
-    public static UiText Create()
+    /// <summary>The page text for an address: <c>/</c> is English, <c>/it/...</c> is Italian.</summary>
+    public static UiText Create(string path = "/")
     {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddLocalization(options => options.ResourcesPath = Strings.ResourcesPath);
-        services.AddScoped<UiText>();
-        return services.BuildServiceProvider().GetRequiredService<UiText>();
-    }
-}
-
-/// <summary>Switches the culture of the current test and restores it afterwards.</summary>
-internal sealed class CultureScope : IDisposable
-{
-    private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
-    private readonly CultureInfo _uiCulture = CultureInfo.CurrentUICulture;
-
-    public CultureScope(string name)
-    {
-        var culture = new CultureInfo(name);
-        CultureInfo.CurrentCulture = culture;
-        CultureInfo.CurrentUICulture = culture;
+        var navigation = new FakeNavigationManager();
+        navigation.At(path);
+        return new UiText(navigation);
     }
 
-    public void Dispose()
+    public static NavigationManager Navigation(string path)
     {
-        CultureInfo.CurrentCulture = _culture;
-        CultureInfo.CurrentUICulture = _uiCulture;
+        var navigation = new FakeNavigationManager();
+        navigation.At(path);
+        return navigation;
     }
 }
