@@ -2,17 +2,34 @@
 # HTTPS for the PrintServer page: nginx in front of the service, with a certificate from step-ca (ACME, http-01).
 #
 #   https-setup setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner acme] [--upstream http://127.0.0.1:5000]
-#   https-setup renew      renews the certificate when it is close to its end (run every day by a systemd timer)
+#   https-setup renew      renews the certificate when it is close to its end (run every day by a timer)
 #   https-setup status
 #   https-setup remove [--purge]
 #
-# Run it as root ("sudo printserver https setup ..."). The package runs it when the questions asked by apt are
-# answered; it can be run again at any time and does not issue a new certificate while the current one is good.
-# PRINTSERVER_HTTPS_ROOT puts every path under another folder (tests).
+# It works on Linux with systemd (Debian, Ubuntu, Fedora, RHEL, Arch, ...) and on macOS (nginx and step from Homebrew,
+# launchd). Run it as root ("sudo printserver https setup ..." with the .deb package). The package runs it when the
+# questions asked by apt are answered; it can be run again at any time and does not issue a new certificate while the
+# current one is good.
+# PRINTSERVER_HTTPS_ROOT puts every path under another folder and PRINTSERVER_HTTPS_OS pretends another system (tests).
 set -eu
 
 ROOT="${PRINTSERVER_HTTPS_ROOT:-}"
-CONF_DIR="${ROOT}/etc/printserver"
+OS="${PRINTSERVER_HTTPS_OS:-$(uname -s)}"
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+
+case "${OS}" in
+  Linux)
+    CONF_DIR="${ROOT}/etc/printserver"
+    ;;
+  Darwin)
+    CONF_DIR="${ROOT}/Library/Application Support/PrintServer"
+    ;;
+  *)
+    printf 'printserver https: %s is not supported (Linux with systemd and macOS are).\n' "${OS}" >&2
+    exit 2
+    ;;
+esac
+
 SETTINGS="${CONF_DIR}/https.env"
 export STEPPATH="${CONF_DIR}/step"
 TLS_DIR="${CONF_DIR}/tls"
@@ -22,14 +39,26 @@ WEBROOT="${ROOT}/var/lib/printserver-acme"
 DROPIN_DIR="${ROOT}/etc/systemd/system/printserver.service.d"
 DROPIN="${DROPIN_DIR}/https.conf"
 TIMER="printserver-https-renew.timer"
+PLIST="${ROOT}/Library/LaunchDaemons/com.printserver.plist"
+RENEW_LABEL="com.printserver.https-renew"
+RENEW_PLIST="${ROOT}/Library/LaunchDaemons/${RENEW_LABEL}.plist"
+PLISTBUDDY="${PRINTSERVER_PLISTBUDDY:-/usr/libexec/PlistBuddy}"
 EXPIRES_IN="33%"
 
-if [ -d "${ROOT}/etc/nginx/sites-available" ]; then
+# Where nginx reads its sites from: sites-available/sites-enabled on Debian and Ubuntu, conf.d on Fedora, RHEL and
+# most other Linux, servers/ in the Homebrew nginx on macOS.
+NGINX_LINK=""
+if [ "${OS}" = "Darwin" ]; then
+  if [ -d "${ROOT}/opt/homebrew/etc/nginx" ]; then
+    NGINX_SITE="${ROOT}/opt/homebrew/etc/nginx/servers/printserver.conf"
+  else
+    NGINX_SITE="${ROOT}/usr/local/etc/nginx/servers/printserver.conf"
+  fi
+elif [ -d "${ROOT}/etc/nginx/sites-available" ]; then
   NGINX_SITE="${ROOT}/etc/nginx/sites-available/printserver"
   NGINX_LINK="${ROOT}/etc/nginx/sites-enabled/printserver"
 else
   NGINX_SITE="${ROOT}/etc/nginx/conf.d/printserver.conf"
-  NGINX_LINK=""
 fi
 
 say() { printf '%s\n' "$*"; }
@@ -47,14 +76,30 @@ need() {
   command -v "$1" >/dev/null 2>&1 || fail "'$1' is not installed. $2" 3
 }
 
-systemd_running() { [ -d /run/systemd/system ] || [ -n "${PRINTSERVER_HTTPS_ROOT:-}" ]; }
+systemd_running() { [ "${OS}" = "Linux" ] && { [ -d /run/systemd/system ] || [ -n "${PRINTSERVER_HTTPS_ROOT:-}" ]; }; }
 
 reload_nginx() {
   nginx -t >/dev/null 2>&1 || return 1
   if systemd_running; then
     systemctl reload-or-restart nginx
   else
-    nginx -s reload
+    nginx -s reload 2>/dev/null || nginx
+  fi
+}
+
+# SELinux (Fedora, RHEL, ...): nginx may not open the connection to the service or read the folder of the challenge
+# unless it is allowed to.
+selinux_prepare() {
+  [ "${OS}" = "Linux" ] || return 0
+  command -v getenforce >/dev/null 2>&1 || return 0
+  [ "$(getenforce 2>/dev/null)" = "Enforcing" ] || return 0
+  if command -v setsebool >/dev/null 2>&1; then
+    setsebool -P httpd_can_network_connect 1 || say "Could not allow nginx to connect to the service: run  setsebool -P httpd_can_network_connect 1"
+  else
+    say "SELinux is enforcing: run  setsebool -P httpd_can_network_connect 1  so that nginx can reach the service."
+  fi
+  if command -v chcon >/dev/null 2>&1; then
+    chcon -R -t httpd_sys_content_t "${WEBROOT}" 2>/dev/null || true
   fi
 }
 
@@ -68,6 +113,7 @@ write_site() {
   # $1 = phase: "http" (only the port 80 part, to get the certificate) or "full"
   phase="$1"
   mkdir -p "$(dirname "${NGINX_SITE}")" "${WEBROOT}"
+  selinux_prepare
   {
     cat <<'HEAD'
 # Managed by printserver (https-setup): changes are overwritten by the next setup.
@@ -82,7 +128,7 @@ server {
     server_name @HOST@;
 
     location /.well-known/acme-challenge/ {
-        root @WEBROOT@;
+        root "@WEBROOT@";
     }
 
     location / {
@@ -98,8 +144,8 @@ server {
     listen [::]:443 ssl;
     server_name @HOST@;
 
-    ssl_certificate     @CRT@;
-    ssl_certificate_key @KEY@;
+    ssl_certificate     "@CRT@";
+    ssl_certificate_key "@KEY@";
     ssl_protocols TLSv1.2 TLSv1.3;
 
     client_max_body_size 30m;
@@ -206,6 +252,68 @@ cmd_setup() {
   fi
   rm -f "${previous}"
 
+  configure_service
+  say ""
+  say "HTTPS is ready: https://${HOSTNAME_VALUE}/"
+  if [ "${OS}" = "Darwin" ]; then
+    say "The certificate is renewed by itself (${RENEW_LABEL}). Start nginx at every boot with:  sudo brew services start nginx"
+  else
+    say "The certificate is renewed by itself (timer ${TIMER}). Ports 80 and 443 must be open in the firewall."
+    if command -v firewall-cmd >/dev/null 2>&1; then
+      say "With firewalld:  sudo firewall-cmd --permanent --add-service=http --add-service=https && sudo firewall-cmd --reload"
+    fi
+  fi
+  if [ "${OS}" = "Darwin" ]; then
+    say "Sign-in is required: create the first user with  sudo /opt/printserver/current/PrintServer.Host user create <name> --superadmin"
+  else
+    say "Sign-in is required: create the first user with  sudo printserver user create <name> --superadmin"
+  fi
+}
+
+# The server is reached through nginx: it trusts the forwarded address of the caller, and a page that is reachable
+# from the network always asks for a sign-in. Linux: a systemd drop-in and a timer; macOS: the launchd service and a
+# second one that renews the certificate every day.
+configure_service() {
+  if [ "${OS}" = "Darwin" ]; then
+    for variable in ASPNETCORE_FORWARDEDHEADERS_ENABLED WebUi__LocalLogin; do
+      "${PLISTBUDDY}" -c "Add :EnvironmentVariables dict" "${PLIST}" >/dev/null 2>&1 || true
+      "${PLISTBUDDY}" -c "Delete :EnvironmentVariables:${variable}" "${PLIST}" >/dev/null 2>&1 || true
+      "${PLISTBUDDY}" -c "Add :EnvironmentVariables:${variable} string true" "${PLIST}"
+    done
+    cat > "${RENEW_PLIST}" <<RENEW_CONF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>${RENEW_LABEL}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>${SELF}</string>
+    <string>renew</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>3</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/var/log/printserver-https-renew.log</string>
+  <key>StandardErrorPath</key>
+  <string>/var/log/printserver-https-renew.log</string>
+</dict>
+</plist>
+RENEW_CONF
+    chmod 0644 "${RENEW_PLIST}"
+    launchctl bootout "system/com.printserver" >/dev/null 2>&1 || true
+    launchctl bootstrap system "${PLIST}" || true
+    launchctl bootout "system/${RENEW_LABEL}" >/dev/null 2>&1 || true
+    launchctl bootstrap system "${RENEW_PLIST}" || true
+    return 0
+  fi
+
   mkdir -p "${DROPIN_DIR}"
   cat > "${DROPIN}" <<'DROPIN_CONF'
 # Managed by printserver (https-setup). The server is reached through nginx: it trusts the forwarded address of the
@@ -218,12 +326,9 @@ DROPIN_CONF
     systemctl daemon-reload
     systemctl restart printserver.service || true
     systemctl enable --now "${TIMER}" >/dev/null 2>&1 || true
+  else
+    say "This system does not run systemd: set ASPNETCORE_FORWARDEDHEADERS_ENABLED=true and WebUi__LocalLogin=true for the service by hand and renew the certificate with 'printserver https renew' every day."
   fi
-
-  say ""
-  say "HTTPS is ready: https://${HOSTNAME_VALUE}/"
-  say "The certificate is renewed by itself (timer ${TIMER}). Ports 80 and 443 must be open in the firewall."
-  say "Sign-in is required: create the first user with  sudo printserver user create <name> --superadmin"
 }
 
 cmd_renew() {
@@ -258,6 +363,15 @@ cmd_remove() {
   [ "${1:-}" = "--purge" ] && purge=true
   if systemd_running; then
     systemctl disable --now "${TIMER}" >/dev/null 2>&1 || true
+  fi
+  if [ "${OS}" = "Darwin" ]; then
+    launchctl bootout "system/${RENEW_LABEL}" >/dev/null 2>&1 || true
+    rm -f "${RENEW_PLIST}"
+    for variable in ASPNETCORE_FORWARDEDHEADERS_ENABLED WebUi__LocalLogin; do
+      "${PLISTBUDDY}" -c "Delete :EnvironmentVariables:${variable}" "${PLIST}" >/dev/null 2>&1 || true
+    done
+    launchctl bootout "system/com.printserver" >/dev/null 2>&1 || true
+    launchctl bootstrap system "${PLIST}" >/dev/null 2>&1 || true
   fi
   rm -f "${DROPIN}" "${NGINX_LINK}" "${NGINX_SITE}" "${NGINX_SITE}.new" "${NGINX_SITE}.previous"
   rmdir "${DROPIN_DIR}" 2>/dev/null || true
