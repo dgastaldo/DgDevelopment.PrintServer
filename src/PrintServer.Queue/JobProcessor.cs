@@ -1,5 +1,6 @@
 using System.Net.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using PrintServer.Core.Printing;
 using PrintServer.Core.Queue;
 
@@ -14,6 +15,8 @@ public sealed partial class JobProcessor
     private readonly StallEvaluator _stalls;
     private readonly IDocumentConverter _converter;
     private readonly RetryPolicy _retries;
+    private readonly IDuplexSplitter _splitter;
+    private readonly ManualDuplexOptions _manualDuplex;
     private readonly ILogger<JobProcessor> _logger;
 
     public JobProcessor(
@@ -23,6 +26,8 @@ public sealed partial class JobProcessor
         StallEvaluator stalls,
         IDocumentConverter converter,
         RetryPolicy retries,
+        IDuplexSplitter splitter,
+        IOptions<ManualDuplexOptions> manualDuplex,
         ILogger<JobProcessor> logger)
     {
         ArgumentNullException.ThrowIfNull(backend);
@@ -31,6 +36,8 @@ public sealed partial class JobProcessor
         ArgumentNullException.ThrowIfNull(stalls);
         ArgumentNullException.ThrowIfNull(converter);
         ArgumentNullException.ThrowIfNull(retries);
+        ArgumentNullException.ThrowIfNull(splitter);
+        ArgumentNullException.ThrowIfNull(manualDuplex);
         ArgumentNullException.ThrowIfNull(logger);
 
         _backend = backend;
@@ -40,6 +47,8 @@ public sealed partial class JobProcessor
         _stalls = stalls;
         _converter = converter;
         _retries = retries;
+        _splitter = splitter;
+        _manualDuplex = manualDuplex.Value;
         _logger = logger;
     }
 
@@ -111,6 +120,13 @@ public sealed partial class JobProcessor
         var status = await ReportedStatusAsync(job, ct).ConfigureAwait(false);
         switch (status)
         {
+            case JobStatus.Completed when job.DuplexPhase == ManualDuplexPhase.Front:
+                if (await _store.AwaitFlipAsync(job.Id, ct).ConfigureAwait(false))
+                {
+                    LogAwaitingFlip(job.Id, job.FileName);
+                }
+
+                break;
             case JobStatus.Completed:
                 if (await _store.CompleteAsync(job.Id, ct).ConfigureAwait(false))
                 {
@@ -157,16 +173,28 @@ public sealed partial class JobProcessor
             return;
         }
 
+        var plan = new SendPlan(JobPaths.PrintFile(job), job.Options.Duplex);
+        if (job.DuplexPhase != ManualDuplexPhase.None || _manualDuplex.AppliesTo(printer, job.Options.Duplex))
+        {
+            var manual = await PrepareManualAsync(job, ct).ConfigureAwait(false);
+            if (manual is null)
+            {
+                return;
+            }
+
+            plan = manual;
+        }
+
         PrintResult result;
         try
         {
             var request = new PrintRequest(
-                JobPaths.PrintFile(job),
+                plan.File,
                 printer.Name,
                 job.Options.Copies,
                 job.FileName,
                 job.Options.Orientation,
-                job.Options.Duplex);
+                plan.Duplex);
             result = await _backend.PrintAsync(request, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsBackendFailure(ex))
@@ -195,6 +223,55 @@ public sealed partial class JobProcessor
 
         LogSent(job.Id, job.FileName, printer.Name);
     }
+
+    private async Task<SendPlan?> PrepareManualAsync(Job job, CancellationToken ct)
+    {
+        if (job.DuplexPhase == ManualDuplexPhase.Back)
+        {
+            var back = JobPaths.BackFile(job);
+            if (_files.Exists(back))
+            {
+                return new SendPlan(back, DuplexMode.Default);
+            }
+
+            await FailAsync(job, "The file with the back pages is missing.", ct).ConfigureAwait(false);
+            return null;
+        }
+
+        var source = JobPaths.PrintFile(job);
+        var front = JobPaths.FrontFile(job);
+        if (job.DuplexPhase == ManualDuplexPhase.Front && _files.Exists(front) && _files.Exists(JobPaths.BackFile(job)))
+        {
+            return new SendPlan(front, DuplexMode.Default);
+        }
+
+        if (!string.Equals(job.DocumentFormat, DocumentFormats.Pdf, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(job.SourceFormat, DocumentFormats.Pdf, StringComparison.OrdinalIgnoreCase))
+        {
+            await FailAsync(job, "Manual two-sided printing needs a PDF: this printer has no two-sided printing.", ct).ConfigureAwait(false);
+            return null;
+        }
+
+        var split = await Task.Run(
+            () => _splitter.Split(source, front, JobPaths.BackFile(job), job.Options.Duplex, _manualDuplex.ToSplitSettings()),
+            ct).ConfigureAwait(false);
+        if (!split.Succeeded)
+        {
+            await FailAsync(job, split.Error ?? "The PDF could not be split for two-sided printing.", ct).ConfigureAwait(false);
+            return null;
+        }
+
+        if (split.PageCount < 2)
+        {
+            return new SendPlan(source, DuplexMode.Default);
+        }
+
+        await _store.SetDuplexPhaseAsync(job.Id, ManualDuplexPhase.Front, ct).ConfigureAwait(false);
+        LogManualDuplex(job.Id, job.FileName, split.PageCount);
+        return new SendPlan(front, DuplexMode.Default);
+    }
+
+    private sealed record SendPlan(string File, DuplexMode Duplex);
 
     private async Task CancelOrphanAsync(Job job, string backendJobId, CancellationToken ct)
     {
@@ -276,6 +353,12 @@ public sealed partial class JobProcessor
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} ('{FileName}') converted to PDF.")]
     private partial void LogConverted(Guid jobId, string fileName);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} ('{FileName}') has {Pages} pages: printing manual two-sided, front pages first.")]
+    private partial void LogManualDuplex(Guid jobId, string fileName, int pages);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} ('{FileName}') printed the front pages: waiting for the paper to be flipped.")]
+    private partial void LogAwaitingFlip(Guid jobId, string fileName);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} ('{FileName}') completed.")]
     private partial void LogCompleted(Guid jobId, string fileName);

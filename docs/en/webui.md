@@ -11,6 +11,8 @@ The server has a web page (Blazor Server, in English or Italian) to see the queu
 | `/jobs/{id}` | All the data of a job: error, attempts, times, folder, file | view (actions: manage) |
 | `/add` Add | Upload one or more files choosing printer, orientation and duplex | add |
 
+A job in manual two-sided printing (see [queue](queue.html)) waits in `awaiting-flip` until you press **Continue**. This is the only action that also works **without a sign-in**: the page opened on the machine itself in read-only mode shows the button. With sign-in it needs the manage permission.
+
 The actions are **Retry** (a failed, stalled or cancelled job goes back to the queue, see [queue](queue.html)), **Cancel** (a pending, converting or printing job; if it is already at the printer it is removed from there too) and **Add**. An added file ends up in the watched folder (the one for the chosen printer and options, see [watched folder](watcher.html)) and the watcher queues it like any other.
 
 ## How to sign in

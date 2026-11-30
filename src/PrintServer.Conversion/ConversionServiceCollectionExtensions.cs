@@ -19,6 +19,7 @@ public static class ConversionServiceCollectionExtensions
             .ValidateOnStart();
 
         services.TryAddSingleton<IProcessRunner, SystemProcessRunner>();
+        services.TryAddSingleton<IDuplexSplitter, PdfDuplexSplitter>();
         services.AddSingleton<IDocumentConverter>(provider => new DocumentConverter(
         [
             new ImageToPdfConverter(),

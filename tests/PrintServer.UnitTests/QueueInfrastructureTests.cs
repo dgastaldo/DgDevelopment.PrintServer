@@ -35,6 +35,7 @@ public sealed class QueueInfrastructureTests : IDisposable
         services.AddLogging();
         services.AddSingleton<IPrinterBackend>(new ScriptedPrinterBackend());
         services.AddSingleton<IDocumentConverter>(new ScriptedDocumentConverter());
+        services.AddSingleton<IDuplexSplitter>(new ScriptedDuplexSplitter());
         services.AddSingleton(Channel.CreateUnbounded<DetectedFile>());
         services.AddJobQueue(configuration);
         return services.BuildServiceProvider();

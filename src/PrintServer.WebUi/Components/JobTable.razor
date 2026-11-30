@@ -16,7 +16,7 @@ else
         <thead>
             <tr>
                 <th>@T["Column.File"]</th><th>@T["Column.Printer"]</th><th>@T["Column.Options"]</th><th>@T["Column.State"]</th><th>@T["Column.Attempts"]</th><th>@T["Column.Created"]</th><th>@T["Column.Error"]</th>
-                <AuthorizeView Policy="@WebUiPermissions.ManagePolicy"><th></th></AuthorizeView>
+                <AuthorizeView Policy="@WebUiPermissions.FlipPolicy"><th></th></AuthorizeView>
             </tr>
         </thead>
         <tbody>
@@ -30,16 +30,22 @@ else
                     <td>@job.Attempts</td>
                     <td>@T.When(job.CreatedAt)</td>
                     <td class="err">@job.LastError</td>
-                    <AuthorizeView Policy="@WebUiPermissions.ManagePolicy">
+                    <AuthorizeView Policy="@WebUiPermissions.FlipPolicy">
                         <td class="actions">
-                            @if (Display.CanRetry(job.State))
+                            @if (Display.CanContinue(job.State))
                             {
-                                <button type="button" @onclick="() => RetryAsync(job.Id)">@T["Action.Retry"]</button>
+                                <button type="button" @onclick="() => ContinueAsync(job.Id)">@T["Action.Continue"]</button>
                             }
-                            @if (Display.CanCancel(job.State))
-                            {
-                                <button type="button" class="danger" @onclick="() => CancelAsync(job.Id)">@T["Action.Cancel"]</button>
-                            }
+                            <AuthorizeView Policy="@WebUiPermissions.ManagePolicy" Context="manage">
+                                @if (Display.CanRetry(job.State))
+                                {
+                                    <button type="button" @onclick="() => RetryAsync(job.Id)">@T["Action.Retry"]</button>
+                                }
+                                @if (Display.CanCancel(job.State))
+                                {
+                                    <button type="button" class="danger" @onclick="() => CancelAsync(job.Id)">@T["Action.Cancel"]</button>
+                                }
+                            </AuthorizeView>
                         </td>
                     </AuthorizeView>
                 </tr>
@@ -59,6 +65,8 @@ else
     public EventCallback OnChanged { get; set; }
 
     private Task RetryAsync(Guid id) => RunAsync(Actions.RetryAsync(id, CancellationToken.None), T["Action.Requeued"]);
+
+    private Task ContinueAsync(Guid id) => RunAsync(Actions.ContinueAsync(id, CancellationToken.None), T["Action.Continued"]);
 
     private Task CancelAsync(Guid id) => RunAsync(Actions.CancelAsync(id, CancellationToken.None), T["Action.Cancelled"]);
 

@@ -45,4 +45,6 @@ public sealed class JobEntity
     public DateTimeOffset? FinishedAt { get; set; }
 
     public DateTimeOffset? LastBlockedAt { get; set; }
+
+    public ManualDuplexPhase DuplexPhase { get; set; }
 }

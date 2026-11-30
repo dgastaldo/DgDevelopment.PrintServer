@@ -60,6 +60,10 @@
   <data name="Jobs.Next" xml:space="preserve"><value>Next</value></data>
   <data name="Jobs.Range" xml:space="preserve"><value>{0}-{1} of {2}</value></data>
   <data name="Jobs.Empty" xml:space="preserve"><value>No jobs</value></data>
+  <data name="State.AwaitingFlip" xml:space="preserve"><value>Waiting for flip</value></data>
+  <data name="Action.Continue" xml:space="preserve"><value>Continue</value></data>
+  <data name="Action.Continued" xml:space="preserve"><value>Printing the back pages.</value></data>
+  <data name="Flip.Hint" xml:space="preserve"><value>The front pages are printed. Turn the stack of sheets over as your printer requires, put it back in the input tray and press Continue to print the back pages.</value></data>
   <data name="Action.Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="Action.Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Action.Requeued" xml:space="preserve"><value>Job put back in the queue.</value></data>

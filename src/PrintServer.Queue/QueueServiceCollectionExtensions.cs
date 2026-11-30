@@ -32,6 +32,8 @@ public static class QueueServiceCollectionExtensions
             .Validate(options => options.PollInterval > TimeSpan.Zero, "Queue options are invalid: PollInterval must be positive.")
             .ValidateOnStart();
 
+        services.AddOptions<ManualDuplexOptions>().Bind(configuration.GetSection(ManualDuplexOptions.SectionName));
+
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(provider =>
         {

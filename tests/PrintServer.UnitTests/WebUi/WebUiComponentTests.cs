@@ -1,5 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
 using PrintServer.Core.Printing;
 using PrintServer.Core.Queue;
+using PrintServer.WebUi;
 using PrintServer.WebUi.Components;
 using PrintServer.WebUi.Components.Layout;
 using PrintServer.WebUi.Components.Pages;
@@ -89,6 +91,68 @@ public sealed class WebUiComponentTests
             Assert.Contains($"href=\"/jobs/{failed.Id}\"", html, StringComparison.Ordinal);
             Assert.Contains($"href=\"/jobs/{pending.Id}\"", html, StringComparison.Ordinal);
             Assert.Contains("1-2 of 2", html, StringComparison.Ordinal);
+        }
+    }
+
+    private static async Task<(WebUiEnvironment Env, Job Waiting)> SeedWaitingAsync(string? scheme, params string[] permissions)
+    {
+        var env = new WebUiEnvironment(true, permissions);
+        if (scheme is not null)
+        {
+            env.Auth.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                permissions.Select(permission => new System.Security.Claims.Claim(PrintServer.WebUi.Authentication.WebUiPermissions.ClaimType, permission)),
+                scheme));
+        }
+
+        var added = await env.Queue.IntakeAsync(env.Queue.Drop("Office", "flip.pdf", "x"));
+        env.Queue.Queue.SetState(added.JobId!.Value, JobState.AwaitingFlip);
+        return (env, await env.Queue.GetAsync(added.JobId.Value));
+    }
+
+    [Fact]
+    public async Task AJobWaitingForTheFlipShowsContinueToTheLocalPageWithoutALogin()
+    {
+        var (env, waiting) = await SeedWaitingAsync("Loopback", WebUiEnvironment.View);
+        using (env)
+        {
+            var list = await env.RenderAsync<Jobs>();
+            var detail = await env.RenderAsync<JobDetail>(new Dictionary<string, object?> { ["Id"] = waiting.Id });
+
+            Assert.Contains(">Continue<", list, StringComparison.Ordinal);
+            Assert.Contains("Waiting for flip", list, StringComparison.Ordinal);
+            Assert.Contains(">Continue<", detail, StringComparison.Ordinal);
+            Assert.Contains("Turn the stack of sheets over", detail, StringComparison.Ordinal);
+            Assert.DoesNotContain(">Cancel<", list, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task ASignedInViewerDoesNotSeeContinue()
+    {
+        var (env, _) = await SeedWaitingAsync(null, WebUiEnvironment.View);
+        using (env)
+        {
+            var list = await env.RenderAsync<Jobs>();
+
+            Assert.DoesNotContain(">Continue<", list, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task ContinuingFromThePageSendsTheJobBackToTheQueue()
+    {
+        var (env, waiting) = await SeedWaitingAsync("Loopback", WebUiEnvironment.View);
+        using (env)
+        {
+            await using var scope = env.Provider.CreateAsyncScope();
+            var actions = scope.ServiceProvider.GetRequiredService<WebUiActions>();
+
+            var result = await actions.ContinueAsync(waiting.Id, CancellationToken.None);
+
+            Assert.True(result.Succeeded);
+            var after = await env.Queue.GetAsync(waiting.Id);
+            Assert.Equal(JobState.Pending, after.State);
+            Assert.Equal(ManualDuplexPhase.Back, after.DuplexPhase);
         }
     }
 

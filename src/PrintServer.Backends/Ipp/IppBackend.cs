@@ -17,8 +17,7 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
     private const int JobStateProcessing = 5;
     private const int JobStateCompleted = 9;
 
-    private static readonly (PrinterAvailability Availability, PrinterIssues Issues) Unreachable =
-        (PrinterAvailability.Offline, PrinterIssues.Offline);
+    private static readonly PrinterState Unreachable = new(PrinterAvailability.Offline, PrinterIssues.Offline, DuplexSupport.Unknown);
 
     private readonly IppOptions _options = options.Value;
     private int _requestId;
@@ -29,8 +28,8 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
         for (var i = 0; i < _options.Printers.Count; i++)
         {
             var configured = _options.Printers[i];
-            var (availability, issues) = await ReadStateAsync(configured, ct).ConfigureAwait(false);
-            printers.Add(new PrinterInfo(configured.Name, i == 0, availability, issues));
+            var state = await ReadStateAsync(configured, ct).ConfigureAwait(false);
+            printers.Add(new PrinterInfo(configured.Name, i == 0, state.Availability, state.Issues, state.Duplex));
         }
 
         return printers;
@@ -216,7 +215,7 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
 
     private int NextRequestId() => Interlocked.Increment(ref _requestId);
 
-    private async Task<(PrinterAvailability Availability, PrinterIssues Issues)> ReadStateAsync(IppPrinterOptions printer, CancellationToken ct)
+    private async Task<PrinterState> ReadStateAsync(IppPrinterOptions printer, CancellationToken ct)
     {
         try
         {
@@ -225,7 +224,7 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
                 NextRequestId(),
                 [
                     .. OperationAttributes(IppUri.ToIpp(printer.Uri)),
-                    IppAttribute.Keywords("requested-attributes", "printer-state", "printer-is-accepting-jobs", "printer-state-reasons"),
+                    IppAttribute.Keywords("requested-attributes", "printer-state", "printer-is-accepting-jobs", "printer-state-reasons", "sides-supported"),
                 ]);
 
             var response = await SendAsync(IppUri.ToHttp(printer.Uri), header, document: null, ct).ConfigureAwait(false);
@@ -236,9 +235,10 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
 
             var group = response.FindGroup(IppTags.PrinterAttributes);
             var issues = PrinterStateReasons.ToIssues(group?.GetStrings("printer-state-reasons") ?? []);
+            var duplex = DuplexOf(group?.GetStrings("sides-supported"));
             if (group?.GetBoolean("printer-is-accepting-jobs") == false)
             {
-                return (PrinterAvailability.Offline, issues);
+                return new PrinterState(PrinterAvailability.Offline, issues, duplex);
             }
 
             var availability = group?.GetInt32("printer-state") switch
@@ -247,7 +247,7 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
                 PrinterStateProcessing => PrinterAvailability.Busy,
                 _ => PrinterAvailability.Offline,
             };
-            return (availability, issues);
+            return new PrinterState(availability, issues, duplex);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or InvalidOperationException)
         {
@@ -258,6 +258,20 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
             return Unreachable;
         }
     }
+
+    private static DuplexSupport DuplexOf(IReadOnlyList<string>? sides)
+    {
+        if (sides is null || sides.Count == 0)
+        {
+            return DuplexSupport.Unknown;
+        }
+
+        return sides.Any(side => side.StartsWith("two-sided", StringComparison.OrdinalIgnoreCase))
+            ? DuplexSupport.Supported
+            : DuplexSupport.NotSupported;
+    }
+
+    private sealed record PrinterState(PrinterAvailability Availability, PrinterIssues Issues, DuplexSupport Duplex);
 
     private async Task<IppResponse> SendOrThrowAsync(IppPrinterOptions printer, byte[] header, CancellationToken ct)
     {

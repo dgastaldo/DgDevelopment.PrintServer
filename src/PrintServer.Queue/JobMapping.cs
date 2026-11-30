@@ -66,6 +66,7 @@ internal static class JobMapping
             entity.CreatedAt,
             entity.StartedAt,
             entity.FinishedAt,
-            entity.LastBlockedAt);
+            entity.LastBlockedAt,
+            entity.DuplexPhase);
     }
 }

@@ -48,9 +48,43 @@ All'avvio il database viene creato o aggiornato con le migrazioni e passa in mod
 | `completed` | Stampato. |
 | `failed` | Non stampabile o sostituito: il motivo è salvato col lavoro. |
 | `stalled` | Fermo da troppo tempo senza che la stampante segnali problemi. |
-| `cancelled` | Annullato dall'utente mentre era in attesa, in conversione o in stampa. |
+| `awaiting-flip` | Fronte/retro manuale: le pagine sul fronte sono stampate, il lavoro aspetta che i fogli vengano capovolti. |
+| `cancelled` | Annullato dall'utente mentre era in attesa, in conversione, in stampa o in attesa del capovolgimento. |
 
 Ogni lavoro conserva anche stampante, formato del documento, hash, dimensione, data di creazione del file e le opzioni di stampa (orientamento, fronte/retro, copie). Orientamento e fronte/retro vengono dalle cartelle `landscape`, `two-sided-long-edge` e simili (vedi [cartella osservata](watcher.html)); le copie sono sempre una.
+
+## Fronte/retro manuale
+
+Una stampante senza unità fronte/retro (per esempio una Brother DCP-1610W) ignora `two-sided-long-edge` e `two-sided-short-edge`: stamperebbe un lato solo. Il backend dice al server se la stampante ha il fronte/retro (CUPS dalle opzioni della stampante, IPP da `sides-supported`; lo spooler di Windows non ce l'ha mai). Quando la stampante dichiara di non averlo, il server stampa il lavoro in due tempi:
+
+1. Divide il PDF in pagine dispari (i fronti) e pari (i retri, nell'ordine giusto per il mazzo) e stampa i fronti. Il lavoro passa a `awaiting-flip`.
+2. Capovolgi il mazzo di fogli e rimettilo nel vassoio di ingresso, poi premi **Continua** nella [pagina web](webui.html). Il server stampa i retri e il lavoro diventa `completed`.
+
+Finché un lavoro aspetta il capovolgimento, nessun altro lavoro viene inviato a quella stampante, così nessuno stampa sui tuoi fogli capovolti; **Annulla** libera la stampante. Un documento con un numero dispari di pagine ottiene un retro bianco per l'ultimo foglio, e una pagina sola viene stampata così com'è. Si possono dividere solo PDF (o documenti convertiti in PDF). Se la stampante non dichiara se ha il fronte/retro, il server chiede la stampa fronte/retro nativa come prima.
+
+Come il mazzo va rimesso nel vassoio dipende dalla stampante, quindi le pagine si regolano in `appsettings.json`:
+
+```json
+{
+  "Printing": {
+    "ManualDuplex": {
+      "Enabled": true,
+      "Printers": ["DCP-1610W"],
+      "ReverseBackPages": true,
+      "RotateBackPages": false
+    }
+  }
+}
+```
+
+| Opzione | Predefinito | Significato |
+|---|---|---|
+| `Enabled` | `true` | Usa il modo manuale per le stampanti che dichiarano di non avere il fronte/retro. |
+| `Printers` | nessuna | Stampanti (per nome) che usano sempre il modo manuale, anche se dichiarano di avere il fronte/retro. |
+| `ReverseBackPages` | `true` | Stampa i retri dall'ultimo al primo, come richiede un mazzo uscito a faccia in giù. Mettilo a `false` se i retri escono nell'ordine sbagliato. |
+| `RotateBackPages` | `false` | Ruota i retri di 180°. Mettilo a `true` se i retri escono capovolti; per `two-sided-short-edge` il significato si inverte da solo. |
+
+Per trovare le impostazioni giuste, stampa una volta un PDF di 4 pagine con i numeri di pagina in `two-sided-long-edge/` e controlla i fogli.
 
 ## Cartelle
 
