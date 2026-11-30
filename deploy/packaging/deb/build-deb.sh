@@ -16,6 +16,7 @@
 #   /lib/systemd/system/             printserver.service
 #   /etc/printserver/appsettings.json   the example configuration (a conffile: edits survive upgrades)
 #   /usr/bin/printserver             the command line, run as the service user
+#   /usr/lib/printserver/https-setup nginx and a step-ca certificate for the web page (asked by apt, or on request)
 set -euo pipefail
 
 if [[ $# -ne 4 ]]; then
@@ -49,11 +50,16 @@ ROOT="$(mktemp -d)"
 trap 'rm -rf "${ROOT}"' EXIT
 chmod 0755 "${ROOT}"
 
-install -d -m 0755 "${ROOT}/opt/printserver/current" "${ROOT}/lib/systemd/system" "${ROOT}/etc/printserver" "${ROOT}/usr/bin" "${ROOT}/DEBIAN"
+install -d -m 0755 "${ROOT}/opt/printserver/current" "${ROOT}/lib/systemd/system" "${ROOT}/etc/printserver" "${ROOT}/usr/bin" "${ROOT}/usr/lib/printserver" "${ROOT}/DEBIAN"
 cp -a "${PUBLISH_DIR}/." "${ROOT}/opt/printserver/current/"
 install -m 0644 "${SERVICE_DIR}/printserver.service" "${ROOT}/lib/systemd/system/printserver.service"
 install -m 0644 "${SERVICE_DIR}/appsettings.example.json" "${ROOT}/etc/printserver/appsettings.json"
 install -m 0755 "${HERE}/printserver" "${ROOT}/usr/bin/printserver"
+install -m 0755 "${HERE}/https-setup" "${ROOT}/usr/lib/printserver/https-setup"
+install -m 0644 "${HERE}/printserver-https-renew.service" "${ROOT}/lib/systemd/system/printserver-https-renew.service"
+install -m 0644 "${HERE}/printserver-https-renew.timer" "${ROOT}/lib/systemd/system/printserver-https-renew.timer"
+install -m 0644 "${HERE}/templates" "${ROOT}/DEBIAN/templates"
+install -m 0755 "${HERE}/config" "${ROOT}/DEBIAN/config"
 echo "/etc/printserver/appsettings.json" > "${ROOT}/DEBIAN/conffiles"
 
 for script in postinst prerm postrm; do
@@ -79,8 +85,8 @@ Installed-Size: ${SIZE_KB}
 Section: utils
 Priority: optional
 Homepage: https://github.com/dgastaldo/DgDevelopment.PrintServer
-Depends: libc6, libgcc-s1, libstdc++6, zlib1g, libssl3 | libssl3t64 | libssl1.1, ${ICU}, cups-client
-Recommends: libreoffice-core
+Depends: libc6, libgcc-s1, libstdc++6, zlib1g, libssl3 | libssl3t64 | libssl1.1, ${ICU}, cups-client, debconf (>= 0.5) | debconf-2.0
+Recommends: libreoffice-core, nginx, step-cli
 Description: Mini print server that watches a folder and sends the files to a printer
  PrintServer watches a folder, queues the files in a persistent queue and sends
  them to a printer through CUPS or IPP, converting documents and images to PDF

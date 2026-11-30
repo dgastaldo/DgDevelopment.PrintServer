@@ -108,6 +108,7 @@ Each item is a `feature/*` branch → `develop`:
 - [x] `local-users` — sign-in with a server-kept 24-character passphrase (also as 24 NATO words), users from the command line, lockout, `WebUi:LocalLogin`
 - [x] `network-access` — the page reachable from the local network only (networks of the computer or `AllowedNetworks`), sign-in required, Continue from every allowed computer
 - [x] `cli` — `status`, `queue`, `job`, `retry`, `cancel`, `continue` and `user` from the service binary (`sudo printserver …` with the `.deb`), `--json`
+- [x] `deb-https` — the `.deb` can set up nginx and an HTTPS certificate from step-ca (ACME) for the web page: questions asked by apt, `printserver https ...`, daily renewal timer
 
 ## Notes for AI / LLM
 

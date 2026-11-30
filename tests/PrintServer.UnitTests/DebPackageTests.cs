@@ -79,6 +79,8 @@ public sealed class DebPackageTests : IDisposable
         Assert.Contains("cups-client", control, StringComparison.Ordinal);
         Assert.Contains("cups-client", control, StringComparison.Ordinal);
         Assert.Matches(@"libicu99 \| libicu98 \|", control);
+        Assert.Matches(@"Depends:.*debconf \(>= 0\.5\) \| debconf-2\.0", control);
+        Assert.Matches(@"Recommends: libreoffice-core, nginx, step-cli", control);
         foreach (var version in new[] { 78, 76, 74, 72, 70, 67, 60 })
         {
             Assert.Contains($"libicu{version}", control, StringComparison.Ordinal);
@@ -104,6 +106,9 @@ public sealed class DebPackageTests : IDisposable
         Assert.Contains("./lib/systemd/system/printserver.service", listing, StringComparison.Ordinal);
         Assert.Contains("./etc/printserver/appsettings.json", listing, StringComparison.Ordinal);
         Assert.Matches(@"-rwxr-xr-x root/root\s+\d+ \S+ \S+ \./usr/bin/printserver", listing);
+        Assert.Matches(@"-rwxr-xr-x root/root\s+\d+ \S+ \S+ \./usr/lib/printserver/https-setup", listing);
+        Assert.Contains("./lib/systemd/system/printserver-https-renew.service", listing, StringComparison.Ordinal);
+        Assert.Contains("./lib/systemd/system/printserver-https-renew.timer", listing, StringComparison.Ordinal);
         Assert.Contains("/etc/printserver/appsettings.json", conffiles, StringComparison.Ordinal);
         Assert.StartsWith("drwxr-xr-x root/root", listing, StringComparison.Ordinal);
     }
@@ -130,6 +135,41 @@ public sealed class DebPackageTests : IDisposable
             Assert.Equal(0, code);
             Assert.Contains("DPKG_ROOT", await File.ReadAllTextAsync(path), StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task TheHttpsQuestionsAndTheScriptsAreInThePackage()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists(DpkgDeb))
+        {
+            return;
+        }
+
+        await BuildAsync("1.8.0", "linux-x64");
+        var deb = Path.Combine(_directory, "out", "dgdev.printserver_1.8.0_amd64.deb");
+        var control = Path.Combine(_directory, "control-https");
+        var files = Path.Combine(_directory, "files-https");
+
+        await RunAsync("dpkg-deb", "-e", deb, control);
+        await RunAsync("dpkg-deb", "-x", deb, files);
+
+        var templates = await File.ReadAllTextAsync(Path.Combine(control, "templates"));
+        foreach (var question in new[] { "printserver/https", "printserver/hostname", "printserver/ca_url", "printserver/ca_fingerprint", "printserver/provisioner" })
+        {
+            Assert.Contains($"Template: {question}", templates, StringComparison.Ordinal);
+        }
+
+        Assert.True(File.GetUnixFileMode(Path.Combine(control, "config")).HasFlag(UnixFileMode.UserExecute));
+        foreach (var script in new[] { Path.Combine(control, "config"), Path.Combine(control, "postinst"), Path.Combine(control, "postrm"), Path.Combine(files, "usr", "lib", "printserver", "https-setup") })
+        {
+            Assert.Equal(0, (await RunAsync("sh", "-n", script)).Item1);
+        }
+
+        var postinst = await File.ReadAllTextAsync(Path.Combine(control, "postinst"));
+        Assert.True(postinst.IndexOf("confmodule", StringComparison.Ordinal) < postinst.IndexOf("adduser", StringComparison.Ordinal), "debconf must be loaded before anything is done");
+        Assert.Contains("https-setup setup", postinst, StringComparison.Ordinal);
+        var wrapper = await File.ReadAllTextAsync(Path.Combine(files, "usr", "bin", "printserver"));
+        Assert.Contains("/usr/lib/printserver/https-setup", wrapper, StringComparison.Ordinal);
     }
 
     [Fact]
