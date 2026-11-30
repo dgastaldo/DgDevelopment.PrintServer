@@ -154,16 +154,16 @@ public sealed class CancelAndSubmitTests : IDisposable
     }
 
     [Fact]
-    public async Task AFileWithoutAPrinterLandsInTheRoot()
+    public async Task AFileWithoutAPrinterLandsInTheDefaultPrinterFolder()
     {
         using var content = Content();
 
         Assert.True((await Submitter().SubmitAsync("report.docx", content, null, PrintOptions.Default, CancellationToken.None)).Succeeded);
-        Assert.True(File.Exists(Path.Combine(_directory, "report.docx")));
+        Assert.True(File.Exists(Path.Combine(_directory, "default-printer", "report.docx")));
     }
 
     [Theory]
-    [InlineData(PageOrientation.Landscape, DuplexMode.TwoSidedLongEdge, "landscape", "two-sided-long-edge")]
+    [InlineData(PageOrientation.Landscape, DuplexMode.TwoSidedLongEdge, "two-sided-long-edge", "landscape")]
     [InlineData(PageOrientation.Portrait, DuplexMode.Default, "portrait", null)]
     [InlineData(PageOrientation.Default, DuplexMode.OneSided, "one-sided", null)]
     [InlineData(PageOrientation.Default, DuplexMode.TwoSidedShortEdge, "two-sided-short-edge", null)]
@@ -181,13 +181,13 @@ public sealed class CancelAndSubmitTests : IDisposable
     }
 
     [Fact]
-    public async Task OptionsWithoutAPrinterUseTheRootOptionFolders()
+    public async Task OptionsWithoutAPrinterUseTheDefaultPrinterOptionFolders()
     {
         using var content = Content();
 
         await Submitter().SubmitAsync("a.pdf", content, null, new PrintOptions(PageOrientation.Landscape), CancellationToken.None);
 
-        Assert.True(File.Exists(Path.Combine(_directory, "landscape", "a.pdf")));
+        Assert.True(File.Exists(Path.Combine(_directory, "default-printer", "landscape", "a.pdf")));
     }
 
     [Theory]
@@ -262,13 +262,41 @@ public sealed class CancelAndSubmitTests : IDisposable
     }
 
     [Fact]
-    public async Task OnlyOneCopyCanBeRequested()
+    public async Task TheNumberOfCopiesMustBeBetweenOneAndTheMaximum()
+    {
+        foreach (var copies in new[] { 0, -1, 100 })
+        {
+            using var content = Content();
+
+            var result = await Submitter().SubmitAsync("a.pdf", content, null, new PrintOptions(Copies: copies), CancellationToken.None);
+
+            Assert.False(result.Succeeded);
+        }
+    }
+
+    [Fact]
+    public async Task CollatingNeedsAtLeastTwoCopies()
     {
         using var content = Content();
 
-        var result = await Submitter().SubmitAsync("a.pdf", content, null, new PrintOptions(Copies: 2), CancellationToken.None);
+        var result = await Submitter().SubmitAsync("a.pdf", content, null, new PrintOptions(Collate: true), CancellationToken.None);
 
         Assert.False(result.Succeeded);
+    }
+
+    [Theory]
+    [InlineData(2, true, "2-collated")]
+    [InlineData(3, false, "3-uncollated")]
+    public async Task CopiesBecomeAFolderTheWatcherUnderstands(int copies, bool collate, string folder)
+    {
+        using var content = Content();
+        var options = new PrintOptions(PageOrientation.Portrait, DuplexMode.OneSided, copies, collate);
+
+        Assert.True((await Submitter().SubmitAsync("a.pdf", content, "Office", options, CancellationToken.None)).Succeeded);
+
+        Assert.True(File.Exists(Path.Combine(_directory, "Office", "one-sided", "portrait", folder, "a.pdf")));
+        var scanned = new FolderScanner(new PhysicalFileSystem(), new FileFilter(new WatcherOptions()), new WatcherOptions()).Scan(_directory);
+        Assert.Equal(options, Assert.Single(scanned).Options);
     }
 
     [Fact]

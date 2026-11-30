@@ -40,23 +40,25 @@ Oppure con variabili d'ambiente, ad esempio per una prova: `Watcher__Path=/tmp/i
 
 ## Come funziona
 
-**Una cartella per stampante.** I file nella cartella principale non hanno una stampante. Un file in una sottocartella di primo livello prende il nome della sottocartella come stampante:
+**Una cartella per stampante.** I file per la stampante predefinita vanno nella cartella `default-printer`; un file in qualsiasi altra sottocartella di primo livello prende il nome della sottocartella come stampante:
 
 ```
 inbox/
-  fattura.pdf              senza stampante (quella predefinita)
-  Ufficio/
-    etichetta.pdf          stampante "Ufficio"
-  processing/              ignorata (gestita dalla coda)
-  processed/               ignorata
-  errors/                  ignorata
+  default-printer/         la stampante predefinita, con le sue cartelle di modalità (vedi sotto)
+  Ufficio/                 stampante "Ufficio", con le sue cartelle di modalità
+  processing/              i file dei lavori attivi (gestita dalla coda, ignorata)
+  processed/               lavori completati, tutti in questa cartella
+  errors/                  ignorata (gestita dalla coda)
   stalled/                 ignorata
   duplicates/              ignorata
+  cancelled/               ignorata
 ```
 
-Il nome della sottocartella è un dato non fidato: il watcher non verifica che la stampante esista, lo farà il worker.
+Le cartelle della coda esistono una volta sola, nella cartella osservata: mai dentro la cartella di una stampante o di una modalità. Un file messo direttamente nella cartella osservata va ancora alla stampante predefinita (la vecchia struttura continua a funzionare). Il nome della sottocartella è un dato non fidato: il watcher non verifica che la stampante esista, lo farà il worker.
 
-**Orientamento e fronte/retro.** Dentro la cartella di una stampante, sottocartelle con un nome riservato impostano come stampare i file che contengono:
+Le cartelle di `default-printer` e di ogni stampante elencata dal backend (tranne quella predefinita, che usa `default-printer`) le crea il server all'avvio e le ricontrolla ogni minuto, così la struttura è sempre la stessa. Una stampante non può chiamarsi `default-printer`, come una cartella della coda o come una cartella di modalità.
+
+**Orientamento, fronte/retro e copie.** Dentro la cartella di una stampante, sottocartelle con un nome riservato impostano come stampare i file che contengono:
 
 | Cartella | Effetto |
 |---|---|
@@ -65,18 +67,24 @@ Il nome della sottocartella è un dato non fidato: il watcher non verifica che l
 | `one-sided` | solo fronte |
 | `two-sided-long-edge` | fronte e retro, rilegatura sul lato lungo |
 | `two-sided-short-edge` | fronte e retro, rilegatura sul lato corto |
+| `1` | una copia (il predefinito) |
+| `2-collated` … `5-collated` | quel numero di copie, **fascicolate** (in sequenza): tutto il documento, poi di nuovo tutto il documento (1-2-3, 1-2-3) |
+| `2-uncollated` … `5-uncollated` | quel numero di copie, **non fascicolate** (raggruppate): ogni pagina ripetuta prima della successiva (1-1, 2-2, 3-3) |
+
+Funzionano anche altri numeri, fino a 99, se crei tu la cartella (`12-collated`); un numero semplice come `3` equivale a `3-uncollated`. Una copia sola non ha la variante fascicolata.
 
 ```
 inbox/
   Ufficio/
-    etichetta.pdf                       impostazioni predefinite della stampante
-    landscape/relazione.pdf                      orizzontale
-    landscape/two-sided-long-edge/tabella.pdf    orizzontale, fronte e retro
-    two-sided-long-edge/landscape/tabella.pdf    lo stesso, in qualsiasi ordine
-  landscape/                                     stampante predefinita, orizzontale
+    etichetta.pdf                                   impostazioni predefinite della stampante
+    one-sided/  two-sided-long-edge/  two-sided-short-edge/
+      portrait/  landscape/                         create in ognuna
+        1/  2-collated/  2-uncollated/ … 5-collated/  5-uncollated/
+    two-sided-long-edge/landscape/2-collated/tabella.pdf    orizzontale, fronte e retro, 2 copie fascicolate
+  default-printer/                                  le stesse cartelle, per la stampante predefinita
 ```
 
-Si possono annidare al massimo due cartelle (una per orientamento, una per fronte/retro); più in profondità non si guarda. Se si contraddicono, vince la più interna. Le cartelle riservate valgono anche nella cartella principale, per la stampante predefinita: per questo una stampante non può chiamarsi come una di esse. Le cartelle della coda (`processed`, `errors`, …) si creano dentro la cartella da cui arriva il file, quindi anche dentro `landscape/`. Un file senza queste cartelle usa le impostazioni predefinite della stampante.
+Il server crea questa struttura fissa per ogni stampante: le tre cartelle del fronte/retro, `portrait` e `landscape` dentro ognuna, e le cartelle delle copie (`1`, e da 2 a 5 quelle fascicolate e non) dentro queste. Le cartelle del solo orientamento o delle sole copie (per esempio `Ufficio/landscape/`) si capiscono ancora se le crei tu. Si possono annidare al massimo tre cartelle, in qualsiasi ordine (fronte/retro, orientamento, copie); più in profondità non si guarda. Se si contraddicono, vince la più interna. Le cartelle riservate valgono anche nella cartella principale, per la stampante predefinita: per questo una stampante non può chiamarsi come una di esse. Un file senza queste cartelle usa le impostazioni predefinite della stampante.
 
 **Stabilità.** Un file viene pubblicato solo quando dimensione e data di modifica non cambiano per `StabilityWindow`. Un file ancora in copia, o scritto a blocchi, non viene stampato a metà. Se un file sparisce prima di stabilizzarsi non viene pubblicato mai. Se viene riscritto dopo la pubblicazione, è pubblicato di nuovo dopo essersi stabilizzato.
 

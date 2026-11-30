@@ -29,8 +29,9 @@ public sealed class PdfDuplexSplitter : IDuplexSplitter
             }
 
             var rotate = settings.RotateBackPages ^ (mode == DuplexMode.TwoSidedShortEdge);
-            WriteFront(source, frontPdf);
-            WriteBack(source, backPdf, settings.ReverseBackPages, rotate);
+            var sheets = SheetOrder((count + 1) / 2, Math.Max(settings.Copies, 1), settings.Collate);
+            WriteFront(source, frontPdf, sheets);
+            WriteBack(source, backPdf, sheets, settings.ReverseBackPages, rotate);
             return DuplexSplitResult.Success(count);
         }
         catch (Exception ex) when (ex is PdfSharpException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotImplementedException or NotSupportedException)
@@ -39,29 +40,43 @@ public sealed class PdfDuplexSplitter : IDuplexSplitter
         }
     }
 
-    private static void WriteFront(PdfDocument source, string path)
+    private static List<int> SheetOrder(int sheets, int copies, bool collate)
+    {
+        var order = new List<int>(sheets * copies);
+        if (collate)
+        {
+            for (var copy = 0; copy < copies; copy++)
+            {
+                order.AddRange(Enumerable.Range(0, sheets));
+            }
+        }
+        else
+        {
+            foreach (var sheet in Enumerable.Range(0, sheets))
+            {
+                order.AddRange(Enumerable.Repeat(sheet, copies));
+            }
+        }
+
+        return order;
+    }
+
+    private static void WriteFront(PdfDocument source, string path, List<int> sheets)
     {
         using var front = new PdfDocument();
-        for (var index = 0; index < source.PageCount; index += 2)
+        foreach (var sheet in sheets)
         {
-            front.AddPage(source.Pages[index]);
+            front.AddPage(source.Pages[2 * sheet]);
         }
 
         front.Save(path);
     }
 
-    private static void WriteBack(PdfDocument source, string path, bool reverse, bool rotate)
+    private static void WriteBack(PdfDocument source, string path, List<int> sheets, bool reverse, bool rotate)
     {
-        var pages = new List<PdfPage?>();
-        for (var index = 1; index < source.PageCount; index += 2)
-        {
-            pages.Add(source.Pages[index]);
-        }
-
-        if (source.PageCount % 2 == 1)
-        {
-            pages.Add(null);
-        }
+        var pages = sheets
+            .Select(sheet => 2 * sheet + 1 < source.PageCount ? source.Pages[(2 * sheet) + 1] : null)
+            .ToList();
 
         if (reverse)
         {

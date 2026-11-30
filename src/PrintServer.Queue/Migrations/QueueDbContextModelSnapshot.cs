@@ -100,6 +100,13 @@ namespace PrintServer.Queue.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("printer_name");
 
+                    b.Property<string>("QueueRoot")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("")
+                        .HasColumnName("queue_root");
+
                     b.Property<string>("SourceFormat")
                         .IsRequired()
                         .HasColumnType("TEXT")

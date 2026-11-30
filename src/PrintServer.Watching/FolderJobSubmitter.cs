@@ -101,9 +101,14 @@ public sealed class FolderJobSubmitter : IJobSubmitter
             return $"Files of this type are not accepted (accepted: {string.Join(", ", _extensions)}).";
         }
 
-        if (options.Copies != 1)
+        if (options.Copies is < 1 or > PrintOptionFolders.MaxCopies)
         {
-            return "Only one copy per file can be requested.";
+            return $"The number of copies must be between 1 and {PrintOptionFolders.MaxCopies}.";
+        }
+
+        if (options.Collate && options.Copies < 2)
+        {
+            return "Collating needs at least two copies.";
         }
 
         return printerName is not null && !IsUsableFolderName(printerName)
@@ -116,15 +121,16 @@ public sealed class FolderJobSubmitter : IJobSubmitter
         && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
         && name.Trim() == name
         && name is not ("." or "..")
-        && !QueueFolders.All.Contains(name, StringComparer.OrdinalIgnoreCase)
+        && !QueueFolders.Reserved.Contains(name, StringComparer.OrdinalIgnoreCase)
         && !PrintOptionFolders.TryApply(name, PrintOptions.Default, out _);
 
     private string Destination(string? printerName, PrintOptions options)
     {
-        var parts = new List<string> { _root };
-        if (printerName is not null)
+        List<string> parts = [_root, printerName ?? QueueFolders.DefaultPrinter];
+
+        if (PrintOptionFolders.FolderFor(options.Duplex) is { } duplex)
         {
-            parts.Add(printerName);
+            parts.Add(duplex);
         }
 
         if (PrintOptionFolders.FolderFor(options.Orientation) is { } orientation)
@@ -132,9 +138,9 @@ public sealed class FolderJobSubmitter : IJobSubmitter
             parts.Add(orientation);
         }
 
-        if (PrintOptionFolders.FolderFor(options.Duplex) is { } duplex)
+        if (PrintOptionFolders.CopiesFolderFor(options.Copies, options.Collate) is { } copies)
         {
-            parts.Add(duplex);
+            parts.Add(copies);
         }
 
         return Path.Combine([.. parts]);

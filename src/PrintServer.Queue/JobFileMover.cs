@@ -16,7 +16,7 @@ internal sealed class JobFileMover(IJobFiles files, IJobStore store)
 
         try
         {
-            var destination = MoveToFolder(job.DocumentPath, job.OriginDirectory, folder, job.FileName);
+            var destination = MoveToFolder(job.DocumentPath, JobPaths.QueueBase(job), folder, job.FileName);
             DeleteConvertedFile(job);
             files.DeleteDirectoryIfEmpty(Path.GetDirectoryName(job.DocumentPath)!);
             await store.UpdateDocumentPathAsync(job.Id, destination, ct).ConfigureAwait(false);

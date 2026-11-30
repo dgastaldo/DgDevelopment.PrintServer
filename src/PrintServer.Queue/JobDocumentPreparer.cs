@@ -4,7 +4,7 @@ using PrintServer.Core.Queue;
 
 namespace PrintServer.Queue;
 
-public sealed record ManualDuplexStep(string? File, string? Error, bool StartsFront);
+public sealed record ManualDuplexStep(string? File, int Copies, string? Error, bool StartsFront);
 
 public sealed class JobDocumentPreparer
 {
@@ -72,14 +72,14 @@ public sealed class JobDocumentPreparer
         {
             var back = JobPaths.BackFile(job);
             return _files.Exists(back)
-                ? new ManualDuplexStep(back, null, false)
+                ? new ManualDuplexStep(back, 1, null, false)
                 : Failed("The file with the back pages is missing.");
         }
 
         var front = JobPaths.FrontFile(job);
         if (job.DuplexPhase == ManualDuplexPhase.Front && _files.Exists(front) && _files.Exists(JobPaths.BackFile(job)))
         {
-            return new ManualDuplexStep(front, null, false);
+            return new ManualDuplexStep(front, 1, null, false);
         }
 
         if (!string.Equals(job.DocumentFormat, DocumentFormats.Pdf, StringComparison.OrdinalIgnoreCase)
@@ -90,7 +90,7 @@ public sealed class JobDocumentPreparer
 
         var source = JobPaths.PrintFile(job);
         var split = await Task.Run(
-            () => _splitter.Split(source, front, JobPaths.BackFile(job), job.Options.Duplex, _manualDuplex.ToSplitSettings()),
+            () => _splitter.Split(source, front, JobPaths.BackFile(job), job.Options.Duplex, _manualDuplex.ToSplitSettings(job.Options)),
             ct).ConfigureAwait(false);
         if (!split.Succeeded)
         {
@@ -98,9 +98,9 @@ public sealed class JobDocumentPreparer
         }
 
         return split.PageCount < 2
-            ? new ManualDuplexStep(source, null, false)
-            : new ManualDuplexStep(front, null, true);
+            ? new ManualDuplexStep(source, job.Options.Copies, null, false)
+            : new ManualDuplexStep(front, 1, null, true);
     }
 
-    private static ManualDuplexStep Failed(string error) => new(null, error, false);
+    private static ManualDuplexStep Failed(string error) => new(null, 1, error, false);
 }

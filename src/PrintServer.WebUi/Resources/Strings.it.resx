@@ -76,6 +76,10 @@
   <data name="Add.Duplex" xml:space="preserve"><value>Fronte/retro</value></data>
   <data name="Add.Default" xml:space="preserve"><value>Predefinito</value></data>
   <data name="Add.DefaultPrinter" xml:space="preserve"><value>Predefinita</value></data>
+  <data name="Add.Copies" xml:space="preserve"><value>Copie</value></data>
+  <data name="Add.Collation" xml:space="preserve"><value>Fascicolazione</value></data>
+  <data name="Add.Uncollated" xml:space="preserve"><value>Non fascicolate (raggruppate: 1-1, 2-2)</value></data>
+  <data name="Add.Collated" xml:space="preserve"><value>Fascicolate (in sequenza: 1-2, 1-2)</value></data>
   <data name="Add.Portrait" xml:space="preserve"><value>Verticale</value></data>
   <data name="Add.Landscape" xml:space="preserve"><value>Orizzontale</value></data>
   <data name="Add.OneSided" xml:space="preserve"><value>Solo fronte</value></data>
@@ -85,6 +89,8 @@
   <data name="Add.Added" xml:space="preserve"><value>{0}: aggiunto, sarà accodato tra pochi secondi.</value></data>
   <data name="Add.Failed" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="Options.Defaults" xml:space="preserve"><value>Predefinite</value></data>
+  <data name="Options.CopiesCollated" xml:space="preserve"><value>{0} copie (fascicolate)</value></data>
+  <data name="Options.CopiesUncollated" xml:space="preserve"><value>{0} copie (non fascicolate)</value></data>
   <data name="Options.Separator" xml:space="preserve"><value>, </value></data>
   <data name="Error.Denied" xml:space="preserve"><value>Non hai il permesso per questa operazione.</value></data>
   <data name="Error.QueueOff" xml:space="preserve"><value>La coda non è attiva: manca la cartella osservata (Watcher:Path).</value></data>

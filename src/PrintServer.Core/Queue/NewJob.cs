@@ -13,4 +13,7 @@ public sealed record NewJob(
     string FileHash,
     long FileSize,
     string SourceFormat,
-    PrintOptions Options);
+    PrintOptions Options)
+{
+    public string QueueRoot { get; init; } = string.Empty;
+}

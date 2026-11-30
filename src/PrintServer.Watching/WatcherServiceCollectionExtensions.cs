@@ -36,6 +36,7 @@ public static class WatcherServiceCollectionExtensions
             }));
         services.TryAddSingleton<IJobSubmitter, FolderJobSubmitter>();
         services.AddHostedService<FolderWatcherService>();
+        services.AddHostedService<FolderLayoutService>();
 
         return services;
     }

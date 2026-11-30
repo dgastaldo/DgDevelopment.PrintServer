@@ -63,6 +63,14 @@ public sealed class UiText(NavigationManager navigation)
             parts.Add(duplex);
         }
 
+        if (options.Copies > 1)
+        {
+            parts.Add(string.Format(
+                System.Globalization.CultureInfo.CurrentCulture,
+                this[options.Collate ? "Options.CopiesCollated" : "Options.CopiesUncollated"],
+                options.Copies));
+        }
+
         return parts.Count == 0 ? this["Options.Defaults"] : string.Join(this["Options.Separator"], parts);
     }
 

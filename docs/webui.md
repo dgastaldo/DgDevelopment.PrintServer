@@ -9,7 +9,7 @@ Il server ha una pagina web (Blazor Server, in inglese o italiano) per vedere la
 | `/` Stato | Quanti lavori per stato, stampanti con carta/toner/errori, ultimi lavori | vedere |
 | `/jobs` Lavori | Elenco con filtro per stato e per nome file, pagine da 25 | vedere (azioni: gestire) |
 | `/jobs/{id}` | Tutti i dati di un lavoro: errore, tentativi, orari, cartella, file | vedere (azioni: gestire) |
-| `/add` Aggiungi | Carica uno o più file scegliendo stampante, orientamento e fronte/retro | aggiungere |
+| `/add` Aggiungi | Carica uno o più file scegliendo stampante, orientamento, fronte/retro, copie e fascicolazione | aggiungere |
 
 Un lavoro in fronte/retro manuale (vedi [coda](queue.html)) resta in `awaiting-flip` finché non premi **Continua**. È l'unica azione che funziona anche **senza login**: la pagina aperta dalla macchina stessa in sola lettura mostra il pulsante. Con il login serve il permesso di gestione.
 

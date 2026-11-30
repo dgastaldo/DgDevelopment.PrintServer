@@ -250,6 +250,9 @@ public sealed class WebUiComponentTests
         Assert.Contains("type=\"file\"", html, StringComparison.Ordinal);
         Assert.Contains(".docx", html, StringComparison.Ordinal);
         Assert.Contains("25 MB", html, StringComparison.Ordinal);
+        Assert.Contains("Copies", html, StringComparison.Ordinal);
+        Assert.Contains("type=\"number\"", html, StringComparison.Ordinal);
+        Assert.Contains("Collated (in sequence", html, StringComparison.Ordinal);
     }
 
     [Fact]

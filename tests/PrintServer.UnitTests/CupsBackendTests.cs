@@ -60,7 +60,7 @@ public sealed class CupsBackendTests : IDisposable
         Assert.Equal("Office-42", result.BackendJobId);
         var call = Assert.Single(_runner.Calls);
         Assert.Equal("lp-bin", call.FileName);
-        Assert.Equal(["-d", "Office", "-n", "3", "-t", "Invoice; rm -rf /", Path.GetFullPath(_file)], call.Arguments);
+        Assert.Equal(["-d", "Office", "-n", "3", "-t", "Invoice; rm -rf /", "-o", "collate=false", Path.GetFullPath(_file)], call.Arguments);
     }
 
     [Fact]

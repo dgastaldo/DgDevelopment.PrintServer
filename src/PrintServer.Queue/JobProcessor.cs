@@ -142,7 +142,7 @@ public sealed partial class JobProcessor
             return;
         }
 
-        var plan = new SendPlan(JobPaths.PrintFile(job), job.Options.Duplex);
+        var plan = new SendPlan(JobPaths.PrintFile(job), job.Options.Duplex, job.Options.Copies);
         if (_preparer.UsesManualDuplex(job, printer))
         {
             var manual = await PrepareManualAsync(job, ct).ConfigureAwait(false);
@@ -160,10 +160,11 @@ public sealed partial class JobProcessor
             var request = new PrintRequest(
                 plan.File,
                 printer.Name,
-                job.Options.Copies,
+                plan.Copies,
                 job.FileName,
                 job.Options.Orientation,
-                plan.Duplex);
+                plan.Duplex,
+                job.Options.Collate);
             result = await _backend.PrintAsync(request, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsBackendFailure(ex))
@@ -208,10 +209,10 @@ public sealed partial class JobProcessor
             LogManualDuplex(job.Id, job.FileName);
         }
 
-        return new SendPlan(step.File!, DuplexMode.Default);
+        return new SendPlan(step.File!, DuplexMode.Default, step.Copies);
     }
 
-    private sealed record SendPlan(string File, DuplexMode Duplex);
+    private sealed record SendPlan(string File, DuplexMode Duplex, int Copies);
 
     private async Task CancelOrphanAsync(Job job, string backendJobId, CancellationToken ct)
     {

@@ -51,7 +51,7 @@ At startup the database is created or upgraded with migrations and switched to W
 | `awaiting-flip` | Manual two-sided printing: the front pages are printed, the job waits for the paper to be flipped. |
 | `cancelled` | Cancelled by the user while pending, converting, printing or waiting for the flip. |
 
-Each job also keeps its printer, document format, hash, size, the file's creation date and the print options (orientation, duplex, copies). Orientation and duplex come from the `landscape`, `two-sided-long-edge` and similar folders (see [watched folder](watcher.html)); the copies are always one.
+Each job also keeps its printer, document format, hash, size, the file's creation date and the print options (orientation, duplex, copies, collation). All of them come from the `landscape`, `two-sided-long-edge`, `2-collated` and similar folders (see [watched folder](watcher.html)); without such folders there is one copy.
 
 ## Manual two-sided printing
 
@@ -88,7 +88,7 @@ To find the right settings, print a 4-page PDF with the page numbers in `two-sid
 
 ## Folders
 
-Inside the folder the file comes from (the main one or a printer's subfolder) the server creates:
+The server creates these folders once, inside the watched folder (never inside a printer's folder or a mode folder):
 
 | Folder | Content |
 |---|---|
@@ -99,7 +99,7 @@ Inside the folder the file comes from (the main one or a printer's subfolder) th
 | `duplicates/` | Files that arrived while the same file was already queued. |
 | `cancelled/` | Jobs cancelled by the user. |
 
-The watcher ignores all of them.
+The watcher ignores all of them. Jobs queued by an older version keep their files in the folders next to the file they came from, and finish there.
 
 **Upgrading from an earlier version.** The names used to be in Italian (`processati`, `errori`, `stallo`, `duplicati`, `annullati`; for the print options `verticale`, `orizzontale`, `fronte`, `fronte-retro`, `fronte-retro-corto`). The states in the database are renamed on their own at startup (migration `EnglishStateNames`), but the folders are not: before starting the new version rename the existing ones (or empty them), otherwise the watcher no longer recognizes them as queue folders and publishes their files again. The option folders (`orizzontale/` and the like) must be renamed the same way: files put in `orizzontale/` would be seen as files of a printer called "orizzontale".
 
@@ -117,7 +117,7 @@ A file is identified by origin folder, name, creation date and the SHA-256 hash 
 Every `PollInterval` the worker does two things, in this order.
 
 1. **Checks the `printing` jobs.** It asks the backend for the state: if it is completed the job becomes `completed` and the file goes to `processed/`; if it is in error it counts as a failed attempt; otherwise the stall rule applies (below). If the backend does not answer the job stays as it is.
-2. **Sends the `pending` jobs**, oldest first. One job at a time per printer, different printers in parallel: a stuck printer does not block the others. A printer named by the subfolder is looked up case-insensitively; with no subfolder the default one is used. The job gets the number of copies from its options.
+2. **Sends the `pending` jobs**, oldest first. One job at a time per printer, different printers in parallel: a stuck printer does not block the others. A printer named by the subfolder is looked up case-insensitively; with no subfolder the default one is used. The job gets the number of copies and the collation from its options (with manual two-sided printing the copies are laid out in the files and each file is sent once).
 
 **Attempts.** If the backend refuses the job, raises an error or reports a print error, the job goes back to `pending` with the reason saved and starts again after `RetryBaseDelay × 2^(attempt-1)`: with the default values 30 s, 1 min, 2 min, 4 min. At the fifth failed attempt it becomes `failed` and the file goes to `errors/`.
 

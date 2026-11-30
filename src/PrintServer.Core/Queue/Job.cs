@@ -24,4 +24,5 @@ public sealed record Job(
     DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt,
     DateTimeOffset? LastBlockedAt,
-    ManualDuplexPhase DuplexPhase = ManualDuplexPhase.None);
+    ManualDuplexPhase DuplexPhase = ManualDuplexPhase.None,
+    string QueueRoot = "");
