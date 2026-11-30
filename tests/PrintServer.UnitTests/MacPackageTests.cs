@@ -112,6 +112,26 @@ public sealed class MacPackageTests : IDisposable
     }
 
     [Fact]
+    public async Task ThePackageShipsTheHttpsScriptAndTheUninstallRemovesItsRenewal()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var build = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/packaging/macos/build-pkg.sh"));
+        var uninstall = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/packaging/macos/uninstall.sh"));
+        var https = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/service/https-setup"));
+        var install = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/service/install-service.sh"));
+
+        Assert.Contains("/opt/printserver/https-setup", build, StringComparison.Ordinal);
+        Assert.Contains("com.printserver.https-renew", https, StringComparison.Ordinal);
+        Assert.Contains("com.printserver.https-renew", uninstall, StringComparison.Ordinal);
+        Assert.Contains("com.printserver.plist", https, StringComparison.Ordinal);
+        Assert.Contains("/usr/lib/printserver/https-setup", install, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task TheFormulaScriptWritesTheVersionAndTheRightChecksumInEachBlock()
     {
         if (OperatingSystem.IsWindows())

@@ -3,7 +3,7 @@ using System.Runtime.Versioning;
 
 namespace PrintServer.UnitTests;
 
-/// <summary>Runs deploy/packaging/deb/https-setup with stand-ins for step, nginx and systemctl (Linux only).</summary>
+/// <summary>Runs deploy/service/https-setup with stand-ins for step, nginx and systemctl (Linux only).</summary>
 public sealed class HttpsSetupTests : IDisposable
 {
     private const string Fingerprint = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -40,12 +40,12 @@ public sealed class HttpsSetupTests : IDisposable
         get
         {
             var directory = new DirectoryInfo(AppContext.BaseDirectory);
-            while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "deploy", "packaging", "deb", "https-setup")))
+            while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "deploy", "service", "https-setup")))
             {
                 directory = directory.Parent;
             }
 
-            return Path.Combine(directory!.FullName, "deploy", "packaging", "deb", "https-setup");
+            return Path.Combine(directory!.FullName, "deploy", "service", "https-setup");
         }
     }
 
@@ -147,8 +147,8 @@ public sealed class HttpsSetupTests : IDisposable
         Assert.Contains("server_name printserver.lan;", site, StringComparison.Ordinal);
         Assert.Contains("location /.well-known/acme-challenge/", site, StringComparison.Ordinal);
         Assert.Contains("return 301 https://printserver.lan$request_uri;", site, StringComparison.Ordinal);
-        Assert.Contains($"ssl_certificate     {Crt};", site, StringComparison.Ordinal);
-        Assert.Contains($"ssl_certificate_key {Key};", site, StringComparison.Ordinal);
+        Assert.Contains($"ssl_certificate     \"{Crt}\";", site, StringComparison.Ordinal);
+        Assert.Contains($"ssl_certificate_key \"{Key}\";", site, StringComparison.Ordinal);
         Assert.Contains("proxy_pass http://127.0.0.1:5000;", site, StringComparison.Ordinal);
         Assert.Contains("proxy_set_header X-Forwarded-For $remote_addr;", site, StringComparison.Ordinal);
         Assert.Contains("proxy_set_header X-Forwarded-Proto $scheme;", site, StringComparison.Ordinal);
@@ -441,5 +441,168 @@ public sealed class HttpsSetupTests : IDisposable
         Assert.Equal(0, purged);
         Assert.False(File.Exists(Crt));
         Assert.False(File.Exists(Settings));
+    }
+
+    private string MacConfigDirectory => Path.Combine(Root, "Library", "Application Support", "PrintServer");
+
+    private string RenewPlist => Path.Combine(Root, "Library", "LaunchDaemons", "com.printserver.https-renew.plist");
+
+    private (string Key, string Value)[] MacEnvironment() =>
+    [
+        ("PRINTSERVER_HTTPS_OS", "Darwin"),
+        ("PRINTSERVER_PLISTBUDDY", Path.Combine(_directory, "bin", "PlistBuddy")),
+    ];
+
+    [SupportedOSPlatform("linux")]
+    private void MacStubs(bool appleSilicon)
+    {
+        Stubs();
+        Stub("launchctl", "echo \"launchctl $*\" >> \"$STUB_LOG\"\nexit 0\n");
+        Stub("PlistBuddy", "echo \"plistbuddy $*\" >> \"$STUB_LOG\"\nexit 0\n");
+        Directory.CreateDirectory(Path.Combine(Root, "Library", "LaunchDaemons"));
+        File.WriteAllText(Path.Combine(Root, "Library", "LaunchDaemons", "com.printserver.plist"), "<plist/>");
+        Directory.CreateDirectory(Path.Combine(Root, appleSilicon ? "opt/homebrew/etc/nginx" : "usr/local/etc/nginx"));
+    }
+
+    [Theory]
+    [InlineData(true, "opt/homebrew/etc/nginx/servers/printserver.conf")]
+    [InlineData(false, "usr/local/etc/nginx/servers/printserver.conf")]
+    public async Task OnMacosTheSiteGoesInTheServersFolderOfHomebrewNginx(bool appleSilicon, string expected)
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        MacStubs(appleSilicon);
+
+        var (code, output, error) = await RunAsync(Setup(), MacEnvironment());
+
+        Assert.True(code == 0, error);
+        Assert.True(File.Exists(Path.Combine(Root, expected)));
+        Assert.False(File.Exists(Link));
+        Assert.Contains("sudo brew services start nginx", output, StringComparison.Ordinal);
+        Assert.Contains("PrintServer.Host user create", output, StringComparison.Ordinal);
+        Assert.Contains("HOSTNAME_VALUE='printserver.lan'", await File.ReadAllTextAsync(Path.Combine(MacConfigDirectory, "https.env")), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(MacConfigDirectory, "tls", "printserver.crt")));
+        Assert.DoesNotContain("systemctl", Calls, StringComparison.Ordinal);
+        Assert.Contains("nginx -s reload", Calls, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OnMacosTheServiceGetsItsSettingsFromLaunchdAndTheCertificateIsRenewedDaily()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        MacStubs(appleSilicon: true);
+
+        var (code, _, error) = await RunAsync(Setup(), MacEnvironment());
+
+        Assert.True(code == 0, error);
+        Assert.Contains("plistbuddy -c Add :EnvironmentVariables:ASPNETCORE_FORWARDEDHEADERS_ENABLED string true", Calls, StringComparison.Ordinal);
+        Assert.Contains("plistbuddy -c Add :EnvironmentVariables:WebUi__LocalLogin string true", Calls, StringComparison.Ordinal);
+        Assert.Contains("launchctl bootstrap system", Calls, StringComparison.Ordinal);
+        var renew = await File.ReadAllTextAsync(RenewPlist);
+        Assert.Contains("<string>com.printserver.https-renew</string>", renew, StringComparison.Ordinal);
+        Assert.Contains("<string>renew</string>", renew, StringComparison.Ordinal);
+        Assert.Contains("<key>StartCalendarInterval</key>", renew, StringComparison.Ordinal);
+        Assert.Contains(ScriptPath, renew, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OnMacosRemoveTakesAwayTheRenewalTheSettingsAndTheSite()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        MacStubs(appleSilicon: true);
+        await RunAsync(Setup(), MacEnvironment());
+
+        var (code, _, error) = await RunAsync(["remove", "--purge"], MacEnvironment());
+
+        Assert.True(code == 0, error);
+        Assert.False(File.Exists(RenewPlist));
+        Assert.False(File.Exists(Path.Combine(Root, "opt", "homebrew", "etc", "nginx", "servers", "printserver.conf")));
+        Assert.False(Directory.Exists(Path.Combine(MacConfigDirectory, "tls")));
+        Assert.Contains("plistbuddy -c Delete :EnvironmentVariables:WebUi__LocalLogin", Calls, StringComparison.Ordinal);
+        Assert.Contains("launchctl bootout system/com.printserver.https-renew", Calls, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OnMacosTheCertificateIsRenewedWithTheSameSettings()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        MacStubs(appleSilicon: true);
+        await RunAsync(Setup(), MacEnvironment());
+        File.Delete(Log);
+
+        var (code, output, _) = await RunAsync(["renew"], [.. MacEnvironment(), ("STUB_NEEDS", "0")]);
+
+        Assert.Equal(0, code);
+        Assert.Contains("Renewed.", output, StringComparison.Ordinal);
+        Assert.Contains("step ca certificate printserver.lan", Calls, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WithSelinuxEnforcingNginxIsAllowedToReachTheServiceAndReadTheChallenge()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        Stubs();
+        Stub("getenforce", "echo Enforcing\n");
+        Stub("setsebool", "echo \"setsebool $*\" >> \"$STUB_LOG\"\nexit 0\n");
+        Stub("chcon", "echo \"chcon $*\" >> \"$STUB_LOG\"\nexit 0\n");
+
+        var (code, _, error) = await RunAsync(Setup());
+
+        Assert.True(code == 0, error);
+        Assert.Contains("setsebool -P httpd_can_network_connect 1", Calls, StringComparison.Ordinal);
+        Assert.Contains("chcon -R -t httpd_sys_content_t", Calls, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WithSelinuxPermissiveOrAbsentNothingIsChanged()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        Stubs();
+        Stub("getenforce", "echo Permissive\n");
+        Stub("setsebool", "echo \"setsebool $*\" >> \"$STUB_LOG\"\nexit 0\n");
+
+        var (code, _, _) = await RunAsync(Setup());
+
+        Assert.Equal(0, code);
+        Assert.DoesNotContain("setsebool", Calls, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnUnsupportedSystemIsRefusedWithAClearMessage()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        Stubs();
+
+        var (code, _, error) = await RunAsync(Setup(), ("PRINTSERVER_HTTPS_OS", "FreeBSD"));
+
+        Assert.Equal(2, code);
+        Assert.Contains("FreeBSD is not supported", error, StringComparison.Ordinal);
     }
 }
