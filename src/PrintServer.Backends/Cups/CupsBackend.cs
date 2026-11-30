@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Options;
 using PrintServer.Backends.Common;
@@ -7,7 +9,10 @@ namespace PrintServer.Backends.Cups;
 
 public sealed class CupsBackend(IProcessRunner runner, IOptions<CupsOptions> options) : IPrinterBackend
 {
+    private static readonly TimeSpan DuplexCacheLifetime = TimeSpan.FromMinutes(5);
+
     private readonly CupsOptions _options = options.Value;
+    private readonly ConcurrentDictionary<string, (DuplexSupport Support, long At)> _duplexCache = new(StringComparer.Ordinal);
 
     public async Task<IReadOnlyList<PrinterInfo>> ListPrintersAsync(CancellationToken ct)
     {
@@ -22,7 +27,39 @@ public sealed class CupsBackend(IProcessRunner runner, IOptions<CupsOptions> opt
             throw new InvalidOperationException($"lpstat failed: {result.StandardError.Trim()}");
         }
 
-        return CupsOutputParser.ParsePrinters(result.StandardOutput);
+        var printers = CupsOutputParser.ParsePrinters(result.StandardOutput);
+        var described = new List<PrinterInfo>(printers.Count);
+        foreach (var printer in printers)
+        {
+            described.Add(printer with { Duplex = await DuplexSupportAsync(printer.Name, ct).ConfigureAwait(false) });
+        }
+
+        return described;
+    }
+
+    private async Task<DuplexSupport> DuplexSupportAsync(string printerName, CancellationToken ct)
+    {
+        if (_duplexCache.TryGetValue(printerName, out var cached) && Stopwatch.GetElapsedTime(cached.At) < DuplexCacheLifetime)
+        {
+            return cached.Support;
+        }
+
+        var support = DuplexSupport.Unknown;
+        try
+        {
+            var result = await runner.RunAsync(_options.LpoptionsPath, ["-p", printerName, "-l"], ct).ConfigureAwait(false);
+            if (result.ExitCode == 0)
+            {
+                support = CupsOutputParser.ParseDuplexSupport(result.StandardOutput);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException)
+        {
+            support = DuplexSupport.Unknown;
+        }
+
+        _duplexCache[printerName] = (support, Stopwatch.GetTimestamp());
+        return support;
     }
 
     public async Task<PrintResult> PrintAsync(PrintRequest request, CancellationToken ct)
@@ -92,7 +129,13 @@ public sealed class CupsBackend(IProcessRunner runner, IOptions<CupsOptions> opt
             _ => null,
         };
 
-        foreach (var option in new[] { orientation, sides }.OfType<string>())
+        string? collate = null;
+        if (request.Copies > 1)
+        {
+            collate = request.Collate ? "collate=true" : "collate=false";
+        }
+
+        foreach (var option in new[] { orientation, sides, collate }.OfType<string>())
         {
             arguments.Add("-o");
             arguments.Add(option);

@@ -18,7 +18,8 @@ public enum DuplexMode
 public sealed record PrintOptions(
     PageOrientation Orientation = PageOrientation.Default,
     DuplexMode Duplex = DuplexMode.Default,
-    int Copies = 1)
+    int Copies = 1,
+    bool Collate = false)
 {
     public static PrintOptions Default { get; } = new();
 }

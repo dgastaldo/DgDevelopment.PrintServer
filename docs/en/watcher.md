@@ -40,23 +40,25 @@ Or with environment variables, for example for a test: `Watcher__Path=/tmp/inbox
 
 ## How it works
 
-**One folder per printer.** Files in the main folder have no printer. A file in a first-level subfolder takes the subfolder's name as its printer:
+**One folder per printer.** Files for the default printer go in the `default-printer` folder; a file in any other first-level subfolder takes the subfolder's name as its printer:
 
 ```
 inbox/
-  invoice.pdf              no printer (the default one)
-  Office/
-    label.pdf              printer "Office"
-  processing/              ignored (managed by the queue)
-  processed/               ignored
-  errors/                  ignored
+  default-printer/         the default printer, with its own mode folders (see below)
+  Office/                  printer "Office", with its own mode folders
+  processing/              the files of active jobs (managed by the queue, ignored)
+  processed/               completed jobs, all in this one folder
+  errors/                  ignored (managed by the queue)
   stalled/                 ignored
   duplicates/              ignored
+  cancelled/               ignored
 ```
 
-The subfolder name is untrusted data: the watcher does not check that the printer exists, the worker will.
+The queue's folders exist only once, in the watched folder: never inside a printer's or a mode's folder. A file placed directly in the watched folder still goes to the default printer (the old layout keeps working). The subfolder name is untrusted data: the watcher does not check that the printer exists, the worker will.
 
-**Orientation and duplex.** Inside a printer's folder, subfolders with a reserved name set how the files they contain are printed:
+The folders of `default-printer` and of every printer the backend lists (except the default one, which uses `default-printer`) are created by the server at startup and checked every minute, so the layout is always the same. A printer cannot be named like `default-printer`, like a queue folder or like a mode folder.
+
+**Orientation, duplex and copies.** Inside a printer's folder, subfolders with a reserved name set how the files they contain are printed:
 
 | Folder | Effect |
 |---|---|
@@ -65,18 +67,24 @@ The subfolder name is untrusted data: the watcher does not check that the printe
 | `one-sided` | one side only |
 | `two-sided-long-edge` | both sides, binding on the long edge |
 | `two-sided-short-edge` | both sides, binding on the short edge |
+| `1` | one copy (the default) |
+| `2-collated` … `5-collated` | that many copies, **collated** (in sequence): the whole document, then the whole document again (1-2-3, 1-2-3) |
+| `2-uncollated` … `5-uncollated` | that many copies, **uncollated** (grouped): every page repeated before the next (1-1, 2-2, 3-3) |
+
+Other numbers work too, up to 99, if you create the folder yourself (`12-collated`); a plain number such as `3` is the same as `3-uncollated`. A single copy has no collated variant.
 
 ```
 inbox/
   Office/
-    label.pdf                                   printer's default settings
-    landscape/report.pdf                        landscape
-    landscape/two-sided-long-edge/table.pdf     landscape, both sides
-    two-sided-long-edge/landscape/table.pdf     the same, in any order
-  landscape/                                    default printer, landscape
+    label.pdf                                       printer's default settings
+    one-sided/  two-sided-long-edge/  two-sided-short-edge/
+      portrait/  landscape/                         created in each
+        1/  2-collated/  2-uncollated/ … 5-collated/  5-uncollated/
+    two-sided-long-edge/landscape/2-collated/table.pdf    landscape, both sides, 2 collated copies
+  default-printer/                                  the same folders, for the default printer
 ```
 
-At most two folders can be nested (one for orientation, one for duplex); deeper ones are not looked at. If they contradict each other, the innermost wins. The reserved folders also apply in the main folder, for the default printer: for this reason a printer cannot be named like one of them. The queue's folders (`processed`, `errors`, …) are created inside the folder the file comes from, so also inside `landscape/`. A file without these folders uses the printer's default settings.
+The server creates this fixed structure for every printer: the three duplex folders, `portrait` and `landscape` inside each, and the copies folders (`1`, and from 2 to 5 the collated and uncollated ones) inside those. Folders for orientation or copies alone (for example `Office/landscape/`) are still understood if you create them. At most three folders can be nested, in any order (duplex, orientation, copies); deeper ones are not looked at. If they contradict each other, the innermost wins. The reserved folders also apply in the main folder, for the default printer: for this reason a printer cannot be named like one of them. A file without these folders uses the printer's default settings.
 
 **Stability.** A file is published only when its size and modification time stay unchanged for `StabilityWindow`. A file that is still being copied, or written in blocks, is not printed half-way. If a file disappears before it stabilizes it is never published. If it is rewritten after publication, it is published again once it has stabilized.
 

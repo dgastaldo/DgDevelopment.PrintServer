@@ -36,6 +36,12 @@ public interface IJobStore
 
     Task<bool> RetryLaterAsync(Guid id, string reason, DateTimeOffset nextAttemptAt, CancellationToken ct);
 
+    Task<bool> SetDuplexPhaseAsync(Guid id, ManualDuplexPhase phase, CancellationToken ct);
+
+    Task<bool> AwaitFlipAsync(Guid id, CancellationToken ct);
+
+    Task<bool> ResumeAfterFlipAsync(Guid id, CancellationToken ct);
+
     Task<bool> RequeueAsync(Guid id, CancellationToken ct);
 
     Task<bool> UpdateDocumentPathAsync(Guid id, string documentPath, CancellationToken ct);

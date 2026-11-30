@@ -55,7 +55,9 @@ The worker passes the job's orientation and duplex mode to the backend (taken fr
 | IPP | `orientation-requested` attribute (3 or 4) | `sides` attribute (same values) |
 | Windows spooler | not applicable | not applicable |
 
-The Windows spooler sends RAW data and cannot enforce these options: a job that asks for them fails immediately, with the reason saved, and the file goes to `errors/`. Put the file in the printer folder without `landscape`, `two-sided-long-edge` and the like. If you ask for nothing, the printer keeps the driver's default settings. If a printer ignores an option, the server cannot tell.
+Each backend also reports whether the printer has two-sided printing (CUPS reads the printer options, IPP reads `sides-supported`, the Windows spooler has none); when it has not, the server prints the two sides one after the other, see [manual two-sided printing](queue.html). The Windows spooler sends RAW data and cannot enforce the other options: a job that asks for them fails immediately, with the reason saved, and the file goes to `errors/`. Put the file in the printer folder without `landscape`, `two-sided-long-edge` and the like. If you ask for nothing, the printer keeps the driver's default settings. If a printer ignores an option, the server cannot tell.
+
+**Copies and collation** come from the `2-collated`, `3-uncollated` and similar folders. CUPS gets `-n <copies>` and, with more than one copy, `-o collate=true` or `-o collate=false`; IPP gets `copies` and `multiple-document-handling` (`separate-documents-collated-copies` or `separate-documents-uncollated-copies`). The Windows spooler sends exactly one copy: a job that asks for more fails immediately.
 
 ## Cancelling jobs
 

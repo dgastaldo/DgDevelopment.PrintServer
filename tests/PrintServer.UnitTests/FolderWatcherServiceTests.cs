@@ -71,7 +71,7 @@ public sealed class FolderWatcherServiceTests : IDisposable
         await service.ScanOnceAsync(initial: false, CancellationToken.None);
 
         var file = await ReadAsync(channel);
-        Assert.Equal(new DetectedFile(InRoot("Office", "a.pdf"), "Office", 42, Start), file);
+        Assert.Equal(new DetectedFile(InRoot("Office", "a.pdf"), "Office", 42, Start) { QueueRoot = _root }, file);
     }
 
     [Fact]

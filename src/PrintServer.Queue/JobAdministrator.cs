@@ -55,7 +55,7 @@ public sealed partial class JobAdministrator
                 return QueueActionResult.Failure("The state of the job has just changed.");
         }
 
-        var target = Path.Combine(job.OriginDirectory, QueueFolders.Processing, job.Id.ToString("N"), job.FileName);
+        var target = Path.Combine(JobPaths.QueueBase(job), QueueFolders.Processing, job.Id.ToString("N"), job.FileName);
         if (string.Equals(target, job.DocumentPath, StringComparison.Ordinal))
         {
             LogRetried(job.Id, job.FileName);
@@ -75,6 +75,28 @@ public sealed partial class JobAdministrator
 
         await _store.UpdateDocumentPathAsync(id, target, ct).ConfigureAwait(false);
         LogRetried(job.Id, job.FileName);
+        return QueueActionResult.Success();
+    }
+
+    public async Task<QueueActionResult> ContinueAsync(Guid id, CancellationToken ct)
+    {
+        var job = await _store.GetAsync(id, ct).ConfigureAwait(false);
+        if (job is null)
+        {
+            return QueueActionResult.Failure("The job does not exist.");
+        }
+
+        if (job.State != JobState.AwaitingFlip)
+        {
+            return QueueActionResult.Failure("The job is not waiting for the paper to be flipped.");
+        }
+
+        if (!await _store.ResumeAfterFlipAsync(id, ct).ConfigureAwait(false))
+        {
+            return QueueActionResult.Failure("The state of the job has just changed.");
+        }
+
+        LogContinued(job.Id, job.FileName);
         return QueueActionResult.Success();
     }
 
@@ -128,6 +150,9 @@ public sealed partial class JobAdministrator
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} ('{FileName}') put back in the queue by the user.")]
     private partial void LogRetried(Guid jobId, string fileName);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} ('{FileName}') continued by the user: printing the back pages.")]
+    private partial void LogContinued(Guid jobId, string fileName);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} ('{FileName}') cancelled by the user.")]
     private partial void LogCancelled(Guid jobId, string fileName);

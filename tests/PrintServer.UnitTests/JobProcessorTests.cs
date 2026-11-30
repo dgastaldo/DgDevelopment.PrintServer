@@ -334,7 +334,7 @@ public sealed class JobProcessorTests : IDisposable
             new FailingFirstLookupJobStoreForProcessing(_h.Queue.Store),
             _h.Files,
             _h.Stalls,
-            _h.Converter,
+            _h.Preparer,
             new RetryPolicy(options, TimeProvider.System),
             NullLogger<JobProcessor>.Instance);
         using var service = new JobProcessingService(failing, options, TimeProvider.System, NullLogger<JobProcessingService>.Instance);
@@ -412,6 +412,12 @@ internal sealed class FailingFirstLookupJobStoreForProcessing(IJobStore inner) :
         inner.RetryLaterAsync(id, reason, nextAttemptAt, ct);
 
     public Task<bool> RequeueAsync(Guid id, CancellationToken ct) => inner.RequeueAsync(id, ct);
+
+    public Task<bool> SetDuplexPhaseAsync(Guid id, ManualDuplexPhase phase, CancellationToken ct) => inner.SetDuplexPhaseAsync(id, phase, ct);
+
+    public Task<bool> AwaitFlipAsync(Guid id, CancellationToken ct) => inner.AwaitFlipAsync(id, ct);
+
+    public Task<bool> ResumeAfterFlipAsync(Guid id, CancellationToken ct) => inner.ResumeAfterFlipAsync(id, ct);
 
     public Task<bool> UpdateDocumentPathAsync(Guid id, string documentPath, CancellationToken ct) =>
         inner.UpdateDocumentPathAsync(id, documentPath, ct);

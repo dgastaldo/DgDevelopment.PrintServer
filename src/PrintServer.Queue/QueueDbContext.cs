@@ -46,10 +46,14 @@ public sealed class QueueDbContext(DbContextOptions<QueueDbContext> options) : D
             job.Property(j => j.FinishedAt).HasColumnName("finished_at").HasConversion(ticks);
             job.Property(j => j.LastBlockedAt).HasColumnName("last_blocked_at").HasConversion(ticks);
 
+            job.Property(j => j.DuplexPhase).HasColumnName("duplex_phase").HasDefaultValue(ManualDuplexPhase.None);
+
+            job.Property(j => j.QueueRoot).HasColumnName("queue_root").HasDefaultValue(string.Empty).IsRequired();
+
             job.HasIndex(j => new { j.OriginDirectory, j.FileName, j.FileCreatedAt, j.FileHash })
                 .HasDatabaseName("ux_jobs_active_file")
                 .IsUnique()
-                .HasFilter("state IN ('pending', 'converting', 'printing')");
+                .HasFilter("state IN ('pending', 'converting', 'printing', 'awaiting-flip')");
             job.HasIndex(j => new { j.OriginDirectory, j.FileName }).HasDatabaseName("ix_jobs_origin_file");
             job.HasIndex(j => new { j.State, j.NextAttemptAt, j.CreatedAt }).HasDatabaseName("ix_jobs_state_next");
         });

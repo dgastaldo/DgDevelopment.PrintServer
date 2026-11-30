@@ -48,13 +48,47 @@ All'avvio il database viene creato o aggiornato con le migrazioni e passa in mod
 | `completed` | Stampato. |
 | `failed` | Non stampabile o sostituito: il motivo è salvato col lavoro. |
 | `stalled` | Fermo da troppo tempo senza che la stampante segnali problemi. |
-| `cancelled` | Annullato dall'utente mentre era in attesa, in conversione o in stampa. |
+| `awaiting-flip` | Fronte/retro manuale: le pagine sul fronte sono stampate, il lavoro aspetta che i fogli vengano capovolti. |
+| `cancelled` | Annullato dall'utente mentre era in attesa, in conversione, in stampa o in attesa del capovolgimento. |
 
-Ogni lavoro conserva anche stampante, formato del documento, hash, dimensione, data di creazione del file e le opzioni di stampa (orientamento, fronte/retro, copie). Orientamento e fronte/retro vengono dalle cartelle `landscape`, `two-sided-long-edge` e simili (vedi [cartella osservata](watcher.html)); le copie sono sempre una.
+Ogni lavoro conserva anche stampante, formato del documento, hash, dimensione, data di creazione del file e le opzioni di stampa (orientamento, fronte/retro, copie, fascicolazione). Tutte vengono dalle cartelle `landscape`, `two-sided-long-edge`, `2-collated` e simili (vedi [cartella osservata](watcher.html)); senza queste cartelle c'è una copia sola.
+
+## Fronte/retro manuale
+
+Una stampante senza unità fronte/retro (per esempio una Brother DCP-1610W) ignora `two-sided-long-edge` e `two-sided-short-edge`: stamperebbe un lato solo. Il backend dice al server se la stampante ha il fronte/retro (CUPS dalle opzioni della stampante, IPP da `sides-supported`; lo spooler di Windows non ce l'ha mai). Quando la stampante dichiara di non averlo, il server stampa il lavoro in due tempi:
+
+1. Divide il PDF in pagine dispari (i fronti) e pari (i retri, nell'ordine giusto per il mazzo) e stampa i fronti. Il lavoro passa a `awaiting-flip`.
+2. Capovolgi il mazzo di fogli e rimettilo nel vassoio di ingresso, poi premi **Continua** nella [pagina web](webui.html). Il server stampa i retri e il lavoro diventa `completed`.
+
+Finché un lavoro aspetta il capovolgimento, nessun altro lavoro viene inviato a quella stampante, così nessuno stampa sui tuoi fogli capovolti; **Annulla** libera la stampante. Un documento con un numero dispari di pagine ottiene un retro bianco per l'ultimo foglio, e una pagina sola viene stampata così com'è. Si possono dividere solo PDF (o documenti convertiti in PDF). Se la stampante non dichiara se ha il fronte/retro, il server chiede la stampa fronte/retro nativa come prima.
+
+Come il mazzo va rimesso nel vassoio dipende dalla stampante, quindi le pagine si regolano in `appsettings.json`:
+
+```json
+{
+  "Printing": {
+    "ManualDuplex": {
+      "Enabled": true,
+      "Printers": ["DCP-1610W"],
+      "ReverseBackPages": true,
+      "RotateBackPages": false
+    }
+  }
+}
+```
+
+| Opzione | Predefinito | Significato |
+|---|---|---|
+| `Enabled` | `true` | Usa il modo manuale per le stampanti che dichiarano di non avere il fronte/retro. |
+| `Printers` | nessuna | Stampanti (per nome) che usano sempre il modo manuale, anche se dichiarano di avere il fronte/retro. |
+| `ReverseBackPages` | `true` | Stampa i retri dall'ultimo al primo, come richiede un mazzo uscito a faccia in giù. Mettilo a `false` se i retri escono nell'ordine sbagliato. |
+| `RotateBackPages` | `false` | Ruota i retri di 180°. Mettilo a `true` se i retri escono capovolti; per `two-sided-short-edge` il significato si inverte da solo. |
+
+Per trovare le impostazioni giuste, stampa una volta un PDF di 4 pagine con i numeri di pagina in `two-sided-long-edge/` e controlla i fogli.
 
 ## Cartelle
 
-Dentro la cartella da cui arriva il file (la principale o la sottocartella di una stampante) il server crea:
+Il server crea queste cartelle una volta sola, dentro la cartella osservata (mai dentro la cartella di una stampante o di una modalità):
 
 | Cartella | Contenuto |
 |---|---|
@@ -65,7 +99,7 @@ Dentro la cartella da cui arriva il file (la principale o la sottocartella di un
 | `duplicates/` | File arrivati mentre lo stesso file era già in coda. |
 | `cancelled/` | Lavori annullati dall'utente. |
 
-Tutte sono ignorate dal watcher.
+Tutte sono ignorate dal watcher. I lavori messi in coda da una versione precedente tengono i file nelle cartelle accanto al file da cui arrivano, e finiscono lì.
 
 **Aggiornare da una versione precedente.** I nomi erano in italiano (`processati`, `errori`, `stallo`, `duplicati`, `annullati`; per le opzioni di stampa `verticale`, `orizzontale`, `fronte`, `fronte-retro`, `fronte-retro-corto`). Gli stati nel database si rinominano da soli all'avvio (migrazione `EnglishStateNames`), ma le cartelle no: prima di avviare la nuova versione rinomina quelle esistenti (o svuotale), altrimenti il watcher non le riconosce più come cartelle della coda e ne ripubblica i file. Le cartelle delle opzioni (`orizzontale/` e simili) vanno rinominate allo stesso modo: i file messi in `orizzontale/` verrebbero visti come file di una stampante chiamata "orizzontale".
 
@@ -83,7 +117,7 @@ Un file è identificato da cartella di origine, nome, data di creazione e hash S
 Ogni `PollInterval` il worker fa due cose, in quest'ordine.
 
 1. **Controlla i lavori `printing`.** Chiede al backend lo stato: se è completato il lavoro passa a `completed` e il file a `processed/`; se è in errore conta come tentativo fallito; altrimenti applica la regola dello stallo (sotto). Se il backend non risponde il lavoro resta com'è.
-2. **Invia i lavori `pending`**, dal più vecchio. Un lavoro alla volta per stampante, stampanti diverse in parallelo: una stampante ferma non blocca le altre. Una stampante nominata dalla sottocartella si cerca senza distinguere le maiuscole; senza sottocartella si usa quella predefinita. Il lavoro riceve il numero di copie delle sue opzioni.
+2. **Invia i lavori `pending`**, dal più vecchio. Un lavoro alla volta per stampante, stampanti diverse in parallelo: una stampante ferma non blocca le altre. Una stampante nominata dalla sottocartella si cerca senza distinguere le maiuscole; senza sottocartella si usa quella predefinita. Il lavoro riceve numero di copie e fascicolazione dalle sue opzioni (con il fronte/retro manuale le copie sono già disposte nei file e ogni file viene inviato una volta).
 
 **Tentativi.** Se il backend rifiuta il lavoro, genera un errore o segnala un errore di stampa, il lavoro torna `pending` con il motivo salvato e riparte dopo `RetryBaseDelay × 2^(tentativo-1)`: con i valori predefiniti 30 s, 1 min, 2 min, 4 min. Al quinto tentativo fallito diventa `failed` e il file va in `errors/`.
 

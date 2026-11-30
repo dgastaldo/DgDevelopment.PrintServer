@@ -107,7 +107,7 @@ public sealed class PrintOptionsTests : IDisposable
     [Fact]
     public void OptionFoldersNestedTooDeepAreIgnored()
     {
-        _fileSystem.SetFile(InRoot("Office", "landscape", "one-sided", "portrait", "a.pdf"), 1, Stamp);
+        _fileSystem.SetFile(InRoot("Office", "landscape", "one-sided", "portrait", "2-collated", "a.pdf"), 1, Stamp);
 
         Assert.Empty(Scan());
     }

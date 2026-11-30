@@ -50,15 +50,16 @@ public sealed partial class JobIntake
 
         var origin = Path.GetDirectoryName(Path.GetFullPath(file.FilePath))!;
         var name = Path.GetFileName(file.FilePath);
+        var queueBase = string.IsNullOrEmpty(file.QueueRoot) ? origin : Path.GetFullPath(file.QueueRoot);
         var active = await ActiveJobsAsync(origin, name, ct).ConfigureAwait(false);
 
         var duplicateOf = active.FirstOrDefault(job => IsDuplicate(job, hash, file.CreatedUtc));
         if (duplicateOf is not null)
         {
-            return MoveToDuplicates(file, origin, name, duplicateOf);
+            return MoveToDuplicates(file, queueBase, name, duplicateOf);
         }
 
-        return await EnqueueAsync(file, origin, name, hash, active, ct).ConfigureAwait(false);
+        return await EnqueueAsync(file, origin, queueBase, name, hash, active, ct).ConfigureAwait(false);
     }
 
     private static bool IsDuplicate(Job job, string hash, DateTimeOffset createdUtc)
@@ -86,12 +87,12 @@ public sealed partial class JobIntake
         return active;
     }
 
-    private IntakeResult MoveToDuplicates(DetectedFile file, string origin, string name, Job duplicateOf)
+    private IntakeResult MoveToDuplicates(DetectedFile file, string queueBase, string name, Job duplicateOf)
     {
         LogDuplicate(file.FilePath, duplicateOf.Id, duplicateOf.State);
         try
         {
-            _mover.MoveToFolder(file.FilePath, origin, QueueFolders.Duplicates, name);
+            _mover.MoveToFolder(file.FilePath, queueBase, QueueFolders.Duplicates, name);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -104,13 +105,14 @@ public sealed partial class JobIntake
     private async Task<IntakeResult> EnqueueAsync(
         DetectedFile file,
         string origin,
+        string queueBase,
         string name,
         string hash,
         IReadOnlyList<Job> active,
         CancellationToken ct)
     {
         var id = Guid.NewGuid();
-        var documentPath = Path.Combine(origin, QueueFolders.Processing, id.ToString("N"), name);
+        var documentPath = Path.Combine(queueBase, QueueFolders.Processing, id.ToString("N"), name);
         var newJob = new NewJob(
             id,
             origin,
@@ -122,7 +124,10 @@ public sealed partial class JobIntake
             hash,
             file.Length,
             DocumentFormats.ForFile(name),
-            file.Options);
+            file.Options)
+        {
+            QueueRoot = file.QueueRoot is null ? string.Empty : queueBase,
+        };
 
         if (!await _store.TryEnqueueAsync(newJob, ct).ConfigureAwait(false))
         {

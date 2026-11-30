@@ -8,4 +8,6 @@ public sealed record DetectedFile(string FilePath, string? PrinterName, long Len
         : this(filePath, printerName, length, createdUtc, PrintOptions.Default)
     {
     }
+
+    public string? QueueRoot { get; init; }
 }

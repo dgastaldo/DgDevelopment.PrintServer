@@ -46,6 +46,12 @@ namespace PrintServer.Queue.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("document_path");
 
+                    b.Property<int>("DuplexPhase")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0)
+                        .HasColumnName("duplex_phase");
+
                     b.Property<long>("FileCreatedAt")
                         .HasColumnType("INTEGER")
                         .HasColumnName("file_created_at");
@@ -94,6 +100,13 @@ namespace PrintServer.Queue.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("printer_name");
 
+                    b.Property<string>("QueueRoot")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("")
+                        .HasColumnName("queue_root");
+
                     b.Property<string>("SourceFormat")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -124,7 +137,7 @@ namespace PrintServer.Queue.Migrations
                     b.HasIndex("OriginDirectory", "FileName", "FileCreatedAt", "FileHash")
                         .IsUnique()
                         .HasDatabaseName("ux_jobs_active_file")
-                        .HasFilter("state IN ('pending', 'converting', 'printing')");
+                        .HasFilter("state IN ('pending', 'converting', 'printing', 'awaiting-flip')");
 
                     b.ToTable("jobs", (string)null);
                 });

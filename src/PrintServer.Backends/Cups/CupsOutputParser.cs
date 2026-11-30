@@ -46,6 +46,30 @@ internal static partial class CupsOutputParser
             .ToList();
     }
 
+    public static DuplexSupport ParseDuplexSupport(string lpoptionsOutput)
+    {
+        var any = false;
+        foreach (var rawLine in lpoptionsOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = rawLine.Trim();
+            var end = line.IndexOfAny(['/', ':']);
+            if (end <= 0)
+            {
+                continue;
+            }
+
+            any = true;
+            var keyword = line[..end];
+            if (keyword.Contains("Duplex", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(keyword, "sides", StringComparison.OrdinalIgnoreCase))
+            {
+                return DuplexSupport.Supported;
+            }
+        }
+
+        return any ? DuplexSupport.NotSupported : DuplexSupport.Unknown;
+    }
+
     public static bool IsJobGone(string cancelStandardError) =>
         cancelStandardError.Contains("does not exist", StringComparison.OrdinalIgnoreCase)
         || cancelStandardError.Contains("not-possible", StringComparison.OrdinalIgnoreCase)

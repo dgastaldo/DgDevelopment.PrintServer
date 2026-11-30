@@ -9,4 +9,5 @@ public enum JobState
     Failed,
     Stalled,
     Cancelled,
+    AwaitingFlip,
 }

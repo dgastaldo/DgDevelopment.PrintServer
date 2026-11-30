@@ -55,7 +55,9 @@ Il worker passa al backend orientamento e fronte/retro del lavoro (dalle cartell
 | IPP | attributo `orientation-requested` (3 o 4) | attributo `sides` (stessi valori) |
 | Spooler di Windows | non applicabile | non applicabile |
 
-Lo spooler di Windows invia dati RAW e non può imporre queste opzioni: un lavoro che le richiede fallisce subito, con il motivo salvato, e il file va in `errors/`. Il file va quindi messo nella cartella della stampante senza `landscape`, `two-sided-long-edge` e simili. Se non chiedi niente, le impostazioni predefinite della stampante restano quelle del driver. Se una stampante ignora l'opzione, il server non può accorgersene.
+Ogni backend dice anche se la stampante ha il fronte/retro (CUPS legge le opzioni della stampante, IPP legge `sides-supported`, lo spooler di Windows non ce l'ha); quando manca, il server stampa i due lati uno dopo l'altro, vedi [fronte/retro manuale](queue.html). Lo spooler di Windows invia dati RAW e non può imporre le altre opzioni: un lavoro che le richiede fallisce subito, con il motivo salvato, e il file va in `errors/`. Il file va quindi messo nella cartella della stampante senza `landscape`, `two-sided-long-edge` e simili. Se non chiedi niente, le impostazioni predefinite della stampante restano quelle del driver. Se una stampante ignora l'opzione, il server non può accorgersene.
+
+**Copie e fascicolazione** vengono dalle cartelle `2-collated`, `3-uncollated` e simili. CUPS riceve `-n <copie>` e, con più di una copia, `-o collate=true` oppure `-o collate=false`; IPP riceve `copies` e `multiple-document-handling` (`separate-documents-collated-copies` o `separate-documents-uncollated-copies`). Lo spooler di Windows invia esattamente una copia: un lavoro che ne chiede di più fallisce subito.
 
 ## Annullamento dei lavori
 

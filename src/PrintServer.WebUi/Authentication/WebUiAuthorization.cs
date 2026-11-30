@@ -15,6 +15,11 @@ internal static class WebUiAuthorization
         authorization.AddPolicy(WebUiPermissions.ManagePolicy, policy => policy
             .RequireAuthenticatedUser()
             .RequireClaim(WebUiPermissions.ClaimType, options.ManagePermission));
+        authorization.AddPolicy(WebUiPermissions.FlipPolicy, policy => policy
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context =>
+                context.User.Identities.Any(identity => identity.AuthenticationType == LoopbackAuthenticationHandler.SchemeName)
+                || context.User.HasClaim(WebUiPermissions.ClaimType, options.ManagePermission)));
         authorization.AddPolicy(WebUiPermissions.AddPolicy, policy => policy
             .RequireAuthenticatedUser()
             .RequireClaim(WebUiPermissions.ClaimType, options.AddPermission));

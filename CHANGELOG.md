@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.8.1...server-v1.9.0) (2026-11-30)
+
+
+### Features
+
+* central queue folders, fixed folder structure, copies and collation ([#110](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/110)) ([e63d112](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/e63d11251278391f3c40e8aa3d1dc65dd02c9123))
+* manual two-sided printing for printers without a duplex unit ([#109](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/109)) ([34ab303](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/34ab303ba7427ded346847d90e900c754a5fc5eb))
+
 ## [1.8.1](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.8.0...server-v1.8.1) (2026-11-28)
 
 
