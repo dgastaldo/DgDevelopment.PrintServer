@@ -1,0 +1,285 @@
+#!/bin/sh
+# HTTPS for the PrintServer page: nginx in front of the service, with a certificate from step-ca (ACME, http-01).
+#
+#   https-setup setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner acme] [--upstream http://127.0.0.1:5000]
+#   https-setup renew      renews the certificate when it is close to its end (run every day by a systemd timer)
+#   https-setup status
+#   https-setup remove [--purge]
+#
+# Run it as root ("sudo printserver https setup ..."). The package runs it when the questions asked by apt are
+# answered; it can be run again at any time and does not issue a new certificate while the current one is good.
+# PRINTSERVER_HTTPS_ROOT puts every path under another folder (tests).
+set -eu
+
+ROOT="${PRINTSERVER_HTTPS_ROOT:-}"
+CONF_DIR="${ROOT}/etc/printserver"
+SETTINGS="${CONF_DIR}/https.env"
+export STEPPATH="${CONF_DIR}/step"
+TLS_DIR="${CONF_DIR}/tls"
+CRT="${TLS_DIR}/printserver.crt"
+KEY="${TLS_DIR}/printserver.key"
+WEBROOT="${ROOT}/var/lib/printserver-acme"
+DROPIN_DIR="${ROOT}/etc/systemd/system/printserver.service.d"
+DROPIN="${DROPIN_DIR}/https.conf"
+TIMER="printserver-https-renew.timer"
+EXPIRES_IN="33%"
+
+if [ -d "${ROOT}/etc/nginx/sites-available" ]; then
+  NGINX_SITE="${ROOT}/etc/nginx/sites-available/printserver"
+  NGINX_LINK="${ROOT}/etc/nginx/sites-enabled/printserver"
+else
+  NGINX_SITE="${ROOT}/etc/nginx/conf.d/printserver.conf"
+  NGINX_LINK=""
+fi
+
+say() { printf '%s\n' "$*"; }
+fail() { printf 'printserver https: %s\n' "$*" >&2; exit "${2:-1}"; }
+
+usage() {
+  cat >&2 <<'USAGE'
+Usage: printserver https setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner acme] [--upstream http://127.0.0.1:5000]
+       printserver https renew | status | remove [--purge]
+USAGE
+  exit 2
+}
+
+need() {
+  command -v "$1" >/dev/null 2>&1 || fail "'$1' is not installed. $2" 3
+}
+
+systemd_running() { [ -d /run/systemd/system ] || [ -n "${PRINTSERVER_HTTPS_ROOT:-}" ]; }
+
+reload_nginx() {
+  nginx -t >/dev/null 2>&1 || return 1
+  if systemd_running; then
+    systemctl reload-or-restart nginx
+  else
+    nginx -s reload
+  fi
+}
+
+load_settings() {
+  [ -r "${SETTINGS}" ] || fail "HTTPS is not set up (no ${SETTINGS}). Run: printserver https setup ..." 1
+  # shellcheck disable=SC1090
+  . "${SETTINGS}"
+}
+
+write_site() {
+  # $1 = phase: "http" (only the port 80 part, to get the certificate) or "full"
+  phase="$1"
+  mkdir -p "$(dirname "${NGINX_SITE}")" "${WEBROOT}"
+  {
+    cat <<'HEAD'
+# Managed by printserver (https-setup): changes are overwritten by the next setup.
+map $http_upgrade $printserver_connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name @HOST@;
+
+    location /.well-known/acme-challenge/ {
+        root @WEBROOT@;
+    }
+
+    location / {
+        return 301 https://@HOST@$request_uri;
+    }
+}
+HEAD
+    if [ "${phase}" = "full" ]; then
+      cat <<'TLS'
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name @HOST@;
+
+    ssl_certificate     @CRT@;
+    ssl_certificate_key @KEY@;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    client_max_body_size 30m;
+
+    location / {
+        proxy_pass @UPSTREAM@;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $printserver_connection_upgrade;
+        proxy_read_timeout 1h;
+        proxy_buffering off;
+    }
+}
+TLS
+    fi
+  } | sed -e "s|@HOST@|${HOSTNAME_VALUE}|g" -e "s|@WEBROOT@|${WEBROOT}|g" -e "s|@CRT@|${CRT}|g" -e "s|@KEY@|${KEY}|g" -e "s|@UPSTREAM@|${UPSTREAM}|g" > "${NGINX_SITE}.new"
+  mv "${NGINX_SITE}.new" "${NGINX_SITE}"
+  if [ -n "${NGINX_LINK}" ]; then
+    mkdir -p "$(dirname "${NGINX_LINK}")"
+    ln -sf "${NGINX_SITE}" "${NGINX_LINK}"
+  fi
+}
+
+issue_certificate() {
+  mkdir -p "${TLS_DIR}"
+  chmod 0755 "${TLS_DIR}"
+  step ca certificate "${HOSTNAME_VALUE}" "${CRT}.new" "${KEY}.new" \
+    --provisioner "${PROVISIONER}" --webroot "${WEBROOT}" --force
+  chmod 0644 "${CRT}.new"
+  chmod 0600 "${KEY}.new"
+  mv "${CRT}.new" "${CRT}"
+  mv "${KEY}.new" "${KEY}"
+}
+
+certificate_is_good() {
+  [ -s "${CRT}" ] && [ -s "${KEY}" ] && ! step certificate needs-renewal "${CRT}" --expires-in "${EXPIRES_IN}" >/dev/null 2>&1
+}
+
+cmd_setup() {
+  HOSTNAME_VALUE=""
+  CA_URL=""
+  FINGERPRINT=""
+  PROVISIONER="acme"
+  UPSTREAM="http://127.0.0.1:5000"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --hostname) [ $# -ge 2 ] || usage; HOSTNAME_VALUE="$2"; shift 2 ;;
+      --ca-url) [ $# -ge 2 ] || usage; CA_URL="$2"; shift 2 ;;
+      --fingerprint) [ $# -ge 2 ] || usage; FINGERPRINT="$2"; shift 2 ;;
+      --provisioner) [ $# -ge 2 ] || usage; PROVISIONER="$2"; shift 2 ;;
+      --upstream) [ $# -ge 2 ] || usage; UPSTREAM="$2"; shift 2 ;;
+      *) usage ;;
+    esac
+  done
+  FINGERPRINT="$(printf '%s' "${FINGERPRINT}" | tr -d ': ' | tr 'A-F' 'a-f')"
+
+  printf '%s' "${HOSTNAME_VALUE}" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$' || fail "the host name '${HOSTNAME_VALUE}' is not valid." 2
+  printf '%s' "${CA_URL}" | grep -Eq '^https://[A-Za-z0-9._:-]+(/)?$' || fail "the CA address '${CA_URL}' must look like https://ca.example.lan:9000" 2
+  printf '%s' "${FINGERPRINT}" | grep -Eq '^[0-9a-f]{64}$' || fail "the fingerprint of the CA must be 64 hexadecimal characters (step certificate fingerprint root_ca.crt)." 2
+  printf '%s' "${PROVISIONER}" | grep -Eq '^[A-Za-z0-9._-]+$' || fail "the provisioner name '${PROVISIONER}' is not valid." 2
+  printf '%s' "${UPSTREAM}" | grep -Eq '^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]+$' || fail "the address of the service must be a local one, like http://127.0.0.1:5000" 2
+
+  need nginx "Install it with: sudo apt install nginx"
+  need step "Install step-cli (https://smallstep.com/docs/step-cli/installation) and run this again."
+
+  mkdir -p "${CONF_DIR}"
+  {
+    printf "HOSTNAME_VALUE='%s'\n" "${HOSTNAME_VALUE}"
+    printf "CA_URL='%s'\n" "${CA_URL}"
+    printf "FINGERPRINT='%s'\n" "${FINGERPRINT}"
+    printf "PROVISIONER='%s'\n" "${PROVISIONER}"
+    printf "UPSTREAM='%s'\n" "${UPSTREAM}"
+  } > "${SETTINGS}"
+  chmod 0644 "${SETTINGS}"
+
+  previous=""
+  [ -f "${NGINX_SITE}" ] && previous="${NGINX_SITE}.previous" && cp -p "${NGINX_SITE}" "${previous}"
+
+  say "Trusting the CA ${CA_URL}"
+  mkdir -p "${STEPPATH}"
+  step ca bootstrap --ca-url "${CA_URL}" --fingerprint "${FINGERPRINT}" --force
+
+  if certificate_is_good; then
+    say "The certificate for ${HOSTNAME_VALUE} is still good: not asking for a new one."
+  else
+    say "Asking the CA for a certificate for ${HOSTNAME_VALUE} (ACME, through nginx on port 80)"
+    write_site http
+    reload_nginx || { [ -n "${previous}" ] && mv "${previous}" "${NGINX_SITE}"; fail "nginx does not accept the temporary configuration (nginx -t)." 1; }
+    issue_certificate || fail "the CA did not issue the certificate. It must reach this computer on port 80 by the name ${HOSTNAME_VALUE}." 1
+  fi
+
+  write_site full
+  if ! reload_nginx; then
+    if [ -n "${previous}" ]; then
+      mv "${previous}" "${NGINX_SITE}"
+    else
+      rm -f "${NGINX_SITE}" "${NGINX_LINK}"
+    fi
+    reload_nginx || true
+    fail "nginx does not accept the configuration (nginx -t): the previous one was put back." 1
+  fi
+  rm -f "${previous}"
+
+  mkdir -p "${DROPIN_DIR}"
+  cat > "${DROPIN}" <<'DROPIN_CONF'
+# Managed by printserver (https-setup). The server is reached through nginx: it trusts the forwarded address of the
+# caller, and a page that is reachable from the network always asks for a sign-in.
+[Service]
+Environment=ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+Environment=WebUi__LocalLogin=true
+DROPIN_CONF
+  if systemd_running; then
+    systemctl daemon-reload
+    systemctl restart printserver.service || true
+    systemctl enable --now "${TIMER}" >/dev/null 2>&1 || true
+  fi
+
+  say ""
+  say "HTTPS is ready: https://${HOSTNAME_VALUE}/"
+  say "The certificate is renewed by itself (timer ${TIMER}). Ports 80 and 443 must be open in the firewall."
+  say "Sign-in is required: create the first user with  sudo printserver user create <name> --superadmin"
+}
+
+cmd_renew() {
+  load_settings
+  need step "Install step-cli."
+  need nginx "Install nginx."
+  if certificate_is_good; then
+    say "The certificate for ${HOSTNAME_VALUE} does not need to be renewed yet."
+    return 0
+  fi
+  say "Renewing the certificate for ${HOSTNAME_VALUE}"
+  issue_certificate || fail "the CA did not renew the certificate." 1
+  reload_nginx || fail "nginx does not accept the configuration after the renewal (nginx -t)." 1
+  say "Renewed."
+}
+
+cmd_status() {
+  load_settings
+  say "Host name:    ${HOSTNAME_VALUE}"
+  say "CA:           ${CA_URL}"
+  say "Provisioner:  ${PROVISIONER}"
+  say "Service:      ${UPSTREAM}"
+  if [ -s "${CRT}" ] && command -v step >/dev/null 2>&1; then
+    step certificate inspect "${CRT}" --short || true
+  else
+    say "Certificate:  none yet"
+  fi
+}
+
+cmd_remove() {
+  purge=false
+  [ "${1:-}" = "--purge" ] && purge=true
+  if systemd_running; then
+    systemctl disable --now "${TIMER}" >/dev/null 2>&1 || true
+  fi
+  rm -f "${DROPIN}" "${NGINX_LINK}" "${NGINX_SITE}" "${NGINX_SITE}.new" "${NGINX_SITE}.previous"
+  rmdir "${DROPIN_DIR}" 2>/dev/null || true
+  if command -v nginx >/dev/null 2>&1; then
+    reload_nginx || true
+  fi
+  if systemd_running; then
+    systemctl daemon-reload || true
+  fi
+  if [ "${purge}" = true ]; then
+    rm -rf "${STEPPATH}" "${TLS_DIR}" "${SETTINGS}" "${WEBROOT}"
+  fi
+  say "The HTTPS configuration is removed$([ "${purge}" = true ] && printf ' (certificate and CA included)')."
+}
+
+[ $# -ge 1 ] || usage
+command="$1"
+shift
+case "${command}" in
+  setup) cmd_setup "$@" ;;
+  renew) cmd_renew ;;
+  status) cmd_status ;;
+  remove) cmd_remove "$@" ;;
+  *) usage ;;
+esac

@@ -8,6 +8,15 @@ BIN=/opt/printserver/current/PrintServer.Host
 SERVICE_USER=printserver
 export DOTNET_BUNDLE_EXTRACT_BASE_DIR=/tmp/.printserver-net
 
+# "printserver https ..." sets up HTTPS (nginx and step-ca): it needs root, not the service user.
+if [ "${1:-}" = "https" ]; then
+  shift
+  if [ "$(id -u)" -ne 0 ]; then
+    exec sudo /usr/lib/printserver/https-setup "$@"
+  fi
+  exec /usr/lib/printserver/https-setup "$@"
+fi
+
 if [ "$(id -un)" = "$SERVICE_USER" ]; then
   exec "$BIN" "$@"
 fi

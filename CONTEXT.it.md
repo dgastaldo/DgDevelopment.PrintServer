@@ -108,6 +108,7 @@ Ogni voce è un ramo `feature/*` → `develop`:
 - [x] `local-users` — accesso con una passphrase di 24 caratteri tenuta dal server (anche come 24 parole NATO), utenti da riga di comando, blocco, `WebUi:LocalLogin`
 - [x] `network-access` — pagina raggiungibile solo dalla rete locale (reti del computer o `AllowedNetworks`), login obbligatorio, Continua da ogni computer consentito
 - [x] `cli` — `status`, `queue`, `job`, `retry`, `cancel`, `continue` e `user` dal binario del servizio (`sudo printserver …` con il `.deb`), `--json`
+- [x] `deb-https` — il `.deb` può configurare nginx e un certificato HTTPS da step-ca (ACME) per la pagina web: domande di apt, `printserver https ...`, timer di rinnovo giornaliero
 
 ## Note per AI / LLM
 

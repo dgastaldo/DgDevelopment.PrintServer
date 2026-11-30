@@ -55,6 +55,8 @@ sudo apt install ./dgdev.printserver_1.8.0_amd64.deb
 
 Il pacchetto mette il binario in `/opt/printserver/current` (lo stesso percorso dello script), l'unit in `/lib/systemd/system/printserver.service` e la configurazione di esempio in `/etc/printserver/appsettings.json`; crea l'utente `printserver` e la cartella `/var/printserver/inbox`, poi abilita e avvia il servizio. Modifica la configurazione e riavvia (`sudo systemctl restart printserver`): al prossimo aggiornamento il file non viene sovrascritto (dpkg chiede cosa fare solo se è cambiato anche nel pacchetto). Dipende da `cups-client` e dalle librerie di .NET (ICU, OpenSSL) e raccomanda LibreOffice per i documenti.
 
+Il pacchetto può anche configurare HTTPS per la pagina web (nginx e un certificato dalla tua step-ca): vedi [pagina web](webui.html). Per questo consiglia `nginx` e `step-cli`, e fa le domande solo in un'installazione interattiva.
+
 Il pacchetto installa anche `/usr/bin/printserver`, la [riga di comando](cli.html) (`sudo printserver status`).
 
 Rimozione: `sudo apt remove dgdev.printserver` ferma il servizio e toglie i file; la configurazione, il database della coda e la cartella di ingresso restano (anche con `purge`), così non si perdono dati. Usa il pacchetto **oppure** `install-service.sh`/`update.sh`, non entrambi: usano gli stessi percorsi.

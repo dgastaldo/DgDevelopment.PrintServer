@@ -1,0 +1,33 @@
+Template: printserver/https
+Type: boolean
+Default: false
+Description: Set up HTTPS for the PrintServer page now?
+ PrintServer can put nginx in front of its web page and get the HTTPS
+ certificate from your step-ca (ACME). It needs the nginx and step-cli
+ packages and a step-ca that can reach this computer on port 80.
+ .
+ Answer no to skip it: it can be done later with "sudo printserver https setup".
+
+Template: printserver/hostname
+Type: string
+Description: Name of this computer for the HTTPS page:
+ The name the other computers use to reach this one, for example
+ printserver.example.lan. The certificate is issued for this name.
+
+Template: printserver/ca_url
+Type: string
+Description: Address of the step-ca:
+ For example https://ca.example.lan:9000
+
+Template: printserver/ca_fingerprint
+Type: string
+Description: SHA-256 fingerprint of the root certificate of the step-ca:
+ It is printed by "step certificate fingerprint root_ca.crt" on the CA
+ (64 hexadecimal characters). It is how this computer knows that it is
+ talking to your CA.
+
+Template: printserver/provisioner
+Type: string
+Default: acme
+Description: Name of the ACME provisioner of the step-ca:
+ Usually "acme".
