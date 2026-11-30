@@ -334,10 +334,8 @@ public sealed class JobProcessorTests : IDisposable
             new FailingFirstLookupJobStoreForProcessing(_h.Queue.Store),
             _h.Files,
             _h.Stalls,
-            _h.Converter,
+            _h.Preparer,
             new RetryPolicy(options, TimeProvider.System),
-            _h.Splitter,
-            Options.Create(new ManualDuplexOptions()),
             NullLogger<JobProcessor>.Instance);
         using var service = new JobProcessingService(failing, options, TimeProvider.System, NullLogger<JobProcessingService>.Instance);
         await service.StartAsync(CancellationToken.None);

@@ -58,6 +58,7 @@ public static class QueueServiceCollectionExtensions
         services.TryAddSingleton<JobRecovery>();
         services.TryAddSingleton<JobAdministrator>();
         services.TryAddSingleton<RetryPolicy>();
+        services.TryAddSingleton<JobDocumentPreparer>();
         services.TryAddSingleton<JobProcessor>();
         services.AddHostedService<QueueInitializer>();
         services.AddHostedService<JobIntakeService>();

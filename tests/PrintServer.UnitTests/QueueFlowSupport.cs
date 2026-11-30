@@ -217,7 +217,8 @@ internal sealed class QueueHarness : IDisposable
         Stalls = new StallEvaluator(Backend, Queue.Store, Files, Microsoft.Extensions.Options.Options.Create(Options), Queue.Time, NullLogger<StallEvaluator>.Instance);
         Intake = new JobIntake(Queue.Store, Files, Stalls, NullLogger<JobIntake>.Instance);
         Recovery = new JobRecovery(Backend, Queue.Store, Files, NullLogger<JobRecovery>.Instance);
-        Processor = new JobProcessor(Backend, Queue.Store, Files, Stalls, Converter, new RetryPolicy(Microsoft.Extensions.Options.Options.Create(Options), Queue.Time), Splitter, Microsoft.Extensions.Options.Options.Create(ManualDuplex), NullLogger<JobProcessor>.Instance);
+        Preparer = new JobDocumentPreparer(Converter, Splitter, Microsoft.Extensions.Options.Options.Create(ManualDuplex), Files);
+        Processor = new JobProcessor(Backend, Queue.Store, Files, Stalls, Preparer, new RetryPolicy(Microsoft.Extensions.Options.Options.Create(Options), Queue.Time), NullLogger<JobProcessor>.Instance);
     }
 
     public SqliteQueueFixture Queue { get; }
@@ -239,6 +240,8 @@ internal sealed class QueueHarness : IDisposable
     public JobIntake Intake { get; }
 
     public JobRecovery Recovery { get; }
+
+    public JobDocumentPreparer Preparer { get; }
 
     public JobProcessor Processor { get; }
 
