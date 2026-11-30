@@ -1,11 +1,19 @@
 name: _build-binaries
 
 # Reusable: builds the self-contained single-file PrintServer.Host binary for every supported
-# platform and uploads one archive per runtime identifier plus a combined SHA256SUMS file as the
-# "binaries" artifact. Called by 06-deploy-personal.yml, 08-release-integration.yml and 09-publish-binaries.yml.
+# platform and the installers made from it (.deb for Linux, .msi for Windows, .pkg for macOS), and uploads one archive or package per
+# platform plus a combined SHA256SUMS file as the "binaries" artifact. Called by 06-deploy-personal.yml,
+# 08-release-integration.yml and 09-publish-binaries.yml. It can also be run by hand (Actions > Run
+# workflow) to build the packages of a branch or tag without publishing anything.
 
 on:
   workflow_call:
+    inputs:
+      ref:
+        description: Git ref (tag or branch) to build
+        type: string
+        required: true
+  workflow_dispatch:
     inputs:
       ref:
         description: Git ref (tag or branch) to build
@@ -24,12 +32,12 @@ jobs:
       matrix:
         rid: [win-x64, osx-arm64, osx-x64, linux-x64, linux-arm64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -44,6 +52,9 @@ jobs:
         run: |
           mkdir -p dist
           if [ "${{ matrix.rid }}" = "win-x64" ]; then
+            # The service installer travels with the binary: unzip into C:\ProgramData\PrintServer\current and run it.
+            cp deploy/service/install-service.ps1 "out/printserver-${{ matrix.rid }}/"
+            cp deploy/packaging/windows/appsettings.json "out/printserver-${{ matrix.rid }}/appsettings.example.json"
             (cd out && zip -qr "../dist/printserver-${{ matrix.rid }}.zip" "printserver-${{ matrix.rid }}")
           else
             tar -czf "dist/printserver-${{ matrix.rid }}.tar.gz" -C out "printserver-${{ matrix.rid }}"
@@ -54,18 +65,161 @@ jobs:
           name: binary-${{ matrix.rid }}
           path: dist/*
 
-  checksums:
+  deb:
+    name: deb (${{ matrix.rid }})
     runs-on: ubuntu-latest
     needs: publish
+    strategy:
+      fail-fast: true
+      matrix:
+        rid: [linux-x64, linux-arm64]
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: binary-${{ matrix.rid }}
+          path: dist
+
+      - name: Build the .deb
+        run: |
+          mkdir publish
+          tar -xzf "dist/printserver-${{ matrix.rid }}.tar.gz" -C publish --strip-components=1
+          VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/PrintServer.Host/PrintServer.Host.csproj | head -1)"
+          deploy/packaging/deb/build-deb.sh publish "$VERSION" "${{ matrix.rid }}" packages
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-deb-${{ matrix.rid }}
+          path: packages/*.deb
+
+  msi:
+    name: msi (win-x64)
+    runs-on: windows-latest
+    needs: publish
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: binary-win-x64
+          path: dist
+
+      - name: Build the MSI
+        shell: pwsh
+        run: |
+          Expand-Archive dist/printserver-win-x64.zip -DestinationPath publish
+          $version = (Select-String -Path src/PrintServer.Host/PrintServer.Host.csproj -Pattern '<Version>(.*)</Version>' | Select-Object -First 1).Matches[0].Groups[1].Value
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.Util.wixext/5.0.2
+          New-Item -ItemType Directory packages | Out-Null
+          wix build -arch x64 -ext WixToolset.Util.wixext `
+            -d "SourceDir=$PWD\publish\printserver-win-x64" -d "ConfigDir=$PWD\deploy\packaging\windows" -d "Version=$version" `
+            -o "packages\DgDev.PrintServer-$version-x64.msi" deploy\packaging\windows\PrintServer.wxs
+
+      - name: Install, check the service and uninstall
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem packages\*.msi).FullName
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Install failed with exit code $($install.ExitCode)" }
+          $service = Get-Service PrintServer
+          if ($service.Status -ne 'Running') { throw "The service is $($service.Status), not Running" }
+          $healthy = $false
+          foreach ($attempt in 1..20) {
+            try { $healthy = (Invoke-RestMethod http://127.0.0.1:5000/health).status -eq 'ok' } catch { }
+            if ($healthy) { break }
+            Start-Sleep -Seconds 1
+          }
+          if (-not $healthy) { throw 'The service did not answer /health' }
+          foreach ($path in 'C:\Program Files\PrintServer\PrintServer.Host.exe', 'C:\ProgramData\PrintServer\appsettings.json', 'C:\ProgramData\PrintServer\inbox') {
+            if (-not (Test-Path $path)) { throw "$path is missing after the install" }
+          }
+          $uninstall = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /l*v uninstall.log" -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw "Uninstall failed with exit code $($uninstall.ExitCode)" }
+          if (Get-Service PrintServer -ErrorAction SilentlyContinue) { throw 'The service is still registered after the uninstall' }
+          if (Test-Path 'C:\Program Files\PrintServer\PrintServer.Host.exe') { throw 'The binary is still there after the uninstall' }
+          if (-not (Test-Path 'C:\ProgramData\PrintServer\appsettings.json')) { throw 'The configuration must survive the uninstall' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-msi
+          path: packages/*.msi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: msi-logs
+          path: '*.log'
+          if-no-files-found: ignore
+
+  pkg:
+    name: pkg (${{ matrix.rid }})
+    runs-on: macos-latest
+    needs: publish
+    strategy:
+      fail-fast: true
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: binary-${{ matrix.rid }}
+          path: dist
+
+      - name: Build the .pkg
+        run: |
+          mkdir publish
+          tar -xzf "dist/printserver-${{ matrix.rid }}.tar.gz" -C publish --strip-components=1
+          VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/PrintServer.Host/PrintServer.Host.csproj | head -1)"
+          deploy/packaging/macos/build-pkg.sh publish "$VERSION" "${{ matrix.rid }}" packages
+
+      # The runner is Apple silicon: only the arm64 package can be run here.
+      - name: Install, check the service and uninstall
+        if: matrix.rid == 'osx-arm64'
+        run: |
+          PKG="$(ls packages/*.pkg)"
+          sudo installer -pkg "$PKG" -target /
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:5000/health | grep -q '"status":"ok"'; then healthy=1; break; fi
+            sleep 1
+          done
+          [ "${healthy:-0}" = 1 ] || { echo "The service did not answer /health"; sudo launchctl print system/com.printserver || true; tail -n 50 /var/log/printserver.log || true; exit 1; }
+          sudo launchctl print system/com.printserver | grep -q "state = running"
+          test -x /opt/printserver/current/PrintServer.Host
+          test -f "/Library/Application Support/PrintServer/appsettings.json"
+          test -d /var/printserver/inbox
+          sudo /opt/printserver/uninstall.sh
+          if sudo launchctl print system/com.printserver >/dev/null 2>&1; then echo "The service is still loaded after the uninstall"; exit 1; fi
+          test ! -e /opt/printserver
+          test ! -e /Library/LaunchDaemons/com.printserver.plist
+          test -f "/Library/Application Support/PrintServer/appsettings.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-pkg-${{ matrix.rid }}
+          path: packages/*.pkg
+
+  checksums:
+    runs-on: ubuntu-latest
+    needs: [publish, deb, msi, pkg]
+    steps:
+      - uses: actions/download-artifact@v8
         with:
           pattern: binary-*
           path: dist
           merge-multiple: true
 
       - name: Compute SHA256SUMS
-        run: cd dist && sha256sum printserver-* > SHA256SUMS
+        run: cd dist && sha256sum printserver-* dgdev.printserver_* DgDev.PrintServer-* > SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         with:

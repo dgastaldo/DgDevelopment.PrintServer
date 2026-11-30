@@ -10,10 +10,14 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
     private const string Language = "en";
     private const int PrinterStateIdle = 3;
     private const int PrinterStateProcessing = 4;
+    private const int OrientationPortrait = 3;
+    private const int OrientationLandscape = 4;
     private const int JobStatePending = 3;
     private const int JobStatePendingHeld = 4;
     private const int JobStateProcessing = 5;
     private const int JobStateCompleted = 9;
+
+    private static readonly PrinterState Unreachable = new(PrinterAvailability.Offline, PrinterIssues.Offline, DuplexSupport.Unknown);
 
     private readonly IppOptions _options = options.Value;
     private int _requestId;
@@ -24,7 +28,8 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
         for (var i = 0; i < _options.Printers.Count; i++)
         {
             var configured = _options.Printers[i];
-            printers.Add(new PrinterInfo(configured.Name, i == 0, await ReadAvailabilityAsync(configured, ct).ConfigureAwait(false)));
+            var state = await ReadStateAsync(configured, ct).ConfigureAwait(false);
+            printers.Add(new PrinterInfo(configured.Name, i == 0, state.Availability, state.Issues, state.Duplex));
         }
 
         return printers;
@@ -59,14 +64,11 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
                 IppOperations.PrintJob,
                 NextRequestId(),
                 [
-                    IppAttribute.Charset("attributes-charset", "utf-8"),
-                    IppAttribute.NaturalLanguage("attributes-natural-language", Language),
-                    IppAttribute.Uri("printer-uri", printerUri),
-                    IppAttribute.NameWithoutLanguage("requesting-user-name", _options.UserName),
+                    .. OperationAttributes(printerUri),
                     IppAttribute.NameWithoutLanguage("job-name", jobName),
                     IppAttribute.MimeMediaType("document-format", _options.DocumentFormat ?? IppDocumentFormats.ForFile(fullPath)),
                 ],
-                [IppAttribute.Integer("copies", request.Copies)]);
+                JobAttributes(request));
 
             var httpUri = IppUri.ToHttp(printer.Uri);
             var response = await SendAsync(httpUri, header, File.OpenRead(fullPath), ct).ConfigureAwait(false);
@@ -106,11 +108,8 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
             IppOperations.GetJobAttributes,
             NextRequestId(),
             [
-                IppAttribute.Charset("attributes-charset", "utf-8"),
-                IppAttribute.NaturalLanguage("attributes-natural-language", Language),
-                IppAttribute.Uri("printer-uri", IppUri.ToIpp(printer.Uri)),
+                .. OperationAttributes(IppUri.ToIpp(printer.Uri)),
                 IppAttribute.Integer("job-id", jobId),
-                IppAttribute.NameWithoutLanguage("requesting-user-name", _options.UserName),
                 IppAttribute.Keywords("requested-attributes", "job-state"),
             ]);
 
@@ -137,6 +136,36 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
         };
     }
 
+    public async Task<bool> CancelJobAsync(string backendJobId, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backendJobId);
+
+        if (!BackendJobId.TryParse(backendJobId, out var jobId, out var printerName))
+        {
+            throw new ArgumentException($"'{backendJobId}' is not an IPP job id.", nameof(backendJobId));
+        }
+
+        var printer = FindPrinter(printerName)
+            ?? throw new InvalidOperationException($"Printer '{printerName}' is not configured.");
+
+        var header = IppRequestBuilder.Build(
+            IppOperations.CancelJob,
+            NextRequestId(),
+            [
+                .. OperationAttributes(IppUri.ToIpp(printer.Uri)),
+                IppAttribute.Integer("job-id", jobId),
+            ]);
+
+        var response = await SendOrThrowAsync(printer, header, ct).ConfigureAwait(false);
+        if (response.IsSuccess
+            || response.StatusCode is IppStatus.ClientErrorNotFound or IppStatus.ClientErrorGone or IppStatus.ClientErrorNotPossible)
+        {
+            return true;
+        }
+
+        throw new InvalidOperationException($"IPP Cancel-Job failed: {IppStatus.Describe(response.StatusCode)}");
+    }
+
     public void Dispose()
     {
         if (disposeHttpClient)
@@ -145,12 +174,55 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
         }
     }
 
+    private static List<IppAttribute> JobAttributes(PrintRequest request)
+    {
+        var attributes = new List<IppAttribute> { IppAttribute.Integer("copies", request.Copies) };
+        switch (request.Orientation)
+        {
+            case PageOrientation.Portrait:
+                attributes.Add(IppAttribute.Enum("orientation-requested", OrientationPortrait));
+                break;
+            case PageOrientation.Landscape:
+                attributes.Add(IppAttribute.Enum("orientation-requested", OrientationLandscape));
+                break;
+        }
+
+        var sides = request.Duplex switch
+        {
+            DuplexMode.OneSided => "one-sided",
+            DuplexMode.TwoSidedLongEdge => "two-sided-long-edge",
+            DuplexMode.TwoSidedShortEdge => "two-sided-short-edge",
+            _ => null,
+        };
+        if (sides is not null)
+        {
+            attributes.Add(IppAttribute.Keywords("sides", sides));
+        }
+
+        if (request.Copies > 1)
+        {
+            attributes.Add(IppAttribute.Keywords(
+                "multiple-document-handling",
+                request.Collate ? "separate-documents-collated-copies" : "separate-documents-uncollated-copies"));
+        }
+
+        return attributes;
+    }
+
+    private List<IppAttribute> OperationAttributes(string printerUri) =>
+    [
+        IppAttribute.Charset("attributes-charset", "utf-8"),
+        IppAttribute.NaturalLanguage("attributes-natural-language", Language),
+        IppAttribute.Uri("printer-uri", printerUri),
+        IppAttribute.NameWithoutLanguage("requesting-user-name", _options.UserName),
+    ];
+
     private IppPrinterOptions? FindPrinter(string name) =>
         _options.Printers.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
 
     private int NextRequestId() => Interlocked.Increment(ref _requestId);
 
-    private async Task<PrinterAvailability> ReadAvailabilityAsync(IppPrinterOptions printer, CancellationToken ct)
+    private async Task<PrinterState> ReadStateAsync(IppPrinterOptions printer, CancellationToken ct)
     {
         try
         {
@@ -158,41 +230,55 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
                 IppOperations.GetPrinterAttributes,
                 NextRequestId(),
                 [
-                    IppAttribute.Charset("attributes-charset", "utf-8"),
-                    IppAttribute.NaturalLanguage("attributes-natural-language", Language),
-                    IppAttribute.Uri("printer-uri", IppUri.ToIpp(printer.Uri)),
-                    IppAttribute.NameWithoutLanguage("requesting-user-name", _options.UserName),
-                    IppAttribute.Keywords("requested-attributes", "printer-state", "printer-is-accepting-jobs"),
+                    .. OperationAttributes(IppUri.ToIpp(printer.Uri)),
+                    IppAttribute.Keywords("requested-attributes", "printer-state", "printer-is-accepting-jobs", "printer-state-reasons", "sides-supported"),
                 ]);
 
             var response = await SendAsync(IppUri.ToHttp(printer.Uri), header, document: null, ct).ConfigureAwait(false);
             if (!response.IsSuccess)
             {
-                return PrinterAvailability.Offline;
+                return Unreachable;
             }
 
             var group = response.FindGroup(IppTags.PrinterAttributes);
+            var issues = PrinterStateReasons.ToIssues(group?.GetStrings("printer-state-reasons") ?? []);
+            var duplex = DuplexOf(group?.GetStrings("sides-supported"));
             if (group?.GetBoolean("printer-is-accepting-jobs") == false)
             {
-                return PrinterAvailability.Offline;
+                return new PrinterState(PrinterAvailability.Offline, issues, duplex);
             }
 
-            return group?.GetInt32("printer-state") switch
+            var availability = group?.GetInt32("printer-state") switch
             {
                 PrinterStateIdle => PrinterAvailability.Ready,
                 PrinterStateProcessing => PrinterAvailability.Busy,
                 _ => PrinterAvailability.Offline,
             };
+            return new PrinterState(availability, issues, duplex);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or InvalidOperationException)
         {
-            return PrinterAvailability.Offline;
+            return Unreachable;
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
         {
-            return PrinterAvailability.Offline;
+            return Unreachable;
         }
     }
+
+    private static DuplexSupport DuplexOf(IReadOnlyList<string>? sides)
+    {
+        if (sides is null || sides.Count == 0)
+        {
+            return DuplexSupport.Unknown;
+        }
+
+        return sides.Any(side => side.StartsWith("two-sided", StringComparison.OrdinalIgnoreCase))
+            ? DuplexSupport.Supported
+            : DuplexSupport.NotSupported;
+    }
+
+    private sealed record PrinterState(PrinterAvailability Availability, PrinterIssues Issues, DuplexSupport Duplex);
 
     private async Task<IppResponse> SendOrThrowAsync(IppPrinterOptions printer, byte[] header, CancellationToken ct)
     {

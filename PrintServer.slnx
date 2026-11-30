@@ -1,8 +1,12 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/PrintServer.Backends/PrintServer.Backends.csproj" />
+    <Project Path="src/PrintServer.Conversion/PrintServer.Conversion.csproj" />
     <Project Path="src/PrintServer.Core/PrintServer.Core.csproj" />
     <Project Path="src/PrintServer.Host/PrintServer.Host.csproj" />
+    <Project Path="src/PrintServer.Queue/PrintServer.Queue.csproj" />
+    <Project Path="src/PrintServer.Watching/PrintServer.Watching.csproj" />
+    <Project Path="src/PrintServer.WebUi/PrintServer.WebUi.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PrintServer.UnitTests/PrintServer.UnitTests.csproj" />
