@@ -55,7 +55,7 @@ public sealed partial class JobAdministrator
                 return QueueActionResult.Failure("The state of the job has just changed.");
         }
 
-        var target = Path.Combine(job.OriginDirectory, QueueFolders.Processing, job.Id.ToString("N"), job.FileName);
+        var target = Path.Combine(JobPaths.QueueBase(job), QueueFolders.Processing, job.Id.ToString("N"), job.FileName);
         if (string.Equals(target, job.DocumentPath, StringComparison.Ordinal))
         {
             LogRetried(job.Id, job.FileName);

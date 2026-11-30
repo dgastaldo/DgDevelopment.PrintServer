@@ -14,6 +14,21 @@ public static class PrintOptionFolders
 
     public static IReadOnlyList<string> All { get; } = [Portrait, Landscape, OneSided, TwoSidedLongEdge, TwoSidedShortEdge];
 
+    public static IReadOnlyList<string> Layout { get; } =
+    [
+        Portrait,
+        Landscape,
+        OneSided,
+        Path.Combine(OneSided, Portrait),
+        Path.Combine(OneSided, Landscape),
+        TwoSidedLongEdge,
+        Path.Combine(TwoSidedLongEdge, Portrait),
+        Path.Combine(TwoSidedLongEdge, Landscape),
+        TwoSidedShortEdge,
+        Path.Combine(TwoSidedShortEdge, Portrait),
+        Path.Combine(TwoSidedShortEdge, Landscape),
+    ];
+
     public static string? FolderFor(PageOrientation orientation) => orientation switch
     {
         PageOrientation.Portrait => Portrait,

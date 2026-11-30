@@ -14,5 +14,9 @@ public static class QueueFolders
 
     public const string Cancelled = "cancelled";
 
+    public const string DefaultPrinter = "default-printer";
+
+    public static IReadOnlyList<string> Reserved { get; } = [Processing, Completed, Failed, Stalled, Duplicates, Cancelled, DefaultPrinter];
+
     public static IReadOnlyList<string> All { get; } = [Processing, Completed, Failed, Stalled, Duplicates, Cancelled];
 }

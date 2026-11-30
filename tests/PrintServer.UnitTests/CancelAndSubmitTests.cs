@@ -154,16 +154,16 @@ public sealed class CancelAndSubmitTests : IDisposable
     }
 
     [Fact]
-    public async Task AFileWithoutAPrinterLandsInTheRoot()
+    public async Task AFileWithoutAPrinterLandsInTheDefaultPrinterFolder()
     {
         using var content = Content();
 
         Assert.True((await Submitter().SubmitAsync("report.docx", content, null, PrintOptions.Default, CancellationToken.None)).Succeeded);
-        Assert.True(File.Exists(Path.Combine(_directory, "report.docx")));
+        Assert.True(File.Exists(Path.Combine(_directory, "default-printer", "report.docx")));
     }
 
     [Theory]
-    [InlineData(PageOrientation.Landscape, DuplexMode.TwoSidedLongEdge, "landscape", "two-sided-long-edge")]
+    [InlineData(PageOrientation.Landscape, DuplexMode.TwoSidedLongEdge, "two-sided-long-edge", "landscape")]
     [InlineData(PageOrientation.Portrait, DuplexMode.Default, "portrait", null)]
     [InlineData(PageOrientation.Default, DuplexMode.OneSided, "one-sided", null)]
     [InlineData(PageOrientation.Default, DuplexMode.TwoSidedShortEdge, "two-sided-short-edge", null)]
@@ -181,13 +181,13 @@ public sealed class CancelAndSubmitTests : IDisposable
     }
 
     [Fact]
-    public async Task OptionsWithoutAPrinterUseTheRootOptionFolders()
+    public async Task OptionsWithoutAPrinterUseTheDefaultPrinterOptionFolders()
     {
         using var content = Content();
 
         await Submitter().SubmitAsync("a.pdf", content, null, new PrintOptions(PageOrientation.Landscape), CancellationToken.None);
 
-        Assert.True(File.Exists(Path.Combine(_directory, "landscape", "a.pdf")));
+        Assert.True(File.Exists(Path.Combine(_directory, "default-printer", "landscape", "a.pdf")));
     }
 
     [Theory]

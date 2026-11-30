@@ -88,7 +88,7 @@ To find the right settings, print a 4-page PDF with the page numbers in `two-sid
 
 ## Folders
 
-Inside the folder the file comes from (the main one or a printer's subfolder) the server creates:
+The server creates these folders once, inside the watched folder (never inside a printer's folder or a mode folder):
 
 | Folder | Content |
 |---|---|
@@ -99,7 +99,7 @@ Inside the folder the file comes from (the main one or a printer's subfolder) th
 | `duplicates/` | Files that arrived while the same file was already queued. |
 | `cancelled/` | Jobs cancelled by the user. |
 
-The watcher ignores all of them.
+The watcher ignores all of them. Jobs queued by an older version keep their files in the folders next to the file they came from, and finish there.
 
 **Upgrading from an earlier version.** The names used to be in Italian (`processati`, `errori`, `stallo`, `duplicati`, `annullati`; for the print options `verticale`, `orizzontale`, `fronte`, `fronte-retro`, `fronte-retro-corto`). The states in the database are renamed on their own at startup (migration `EnglishStateNames`), but the folders are not: before starting the new version rename the existing ones (or empty them), otherwise the watcher no longer recognizes them as queue folders and publishes their files again. The option folders (`orizzontale/` and the like) must be renamed the same way: files put in `orizzontale/` would be seen as files of a printer called "orizzontale".
 

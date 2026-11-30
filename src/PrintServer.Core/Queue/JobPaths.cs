@@ -12,6 +12,12 @@ public static class JobPaths
         return documentPath + ConvertedSuffix;
     }
 
+    public static string QueueBase(Job job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return string.IsNullOrEmpty(job.QueueRoot) ? job.OriginDirectory : job.QueueRoot;
+    }
+
     public static string FrontFile(Job job) => PrintFile(job) + ".front.pdf";
 
     public static string BackFile(Job job) => PrintFile(job) + ".back.pdf";

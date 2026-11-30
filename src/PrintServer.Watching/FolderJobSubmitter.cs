@@ -116,25 +116,22 @@ public sealed class FolderJobSubmitter : IJobSubmitter
         && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
         && name.Trim() == name
         && name is not ("." or "..")
-        && !QueueFolders.All.Contains(name, StringComparer.OrdinalIgnoreCase)
+        && !QueueFolders.Reserved.Contains(name, StringComparer.OrdinalIgnoreCase)
         && !PrintOptionFolders.TryApply(name, PrintOptions.Default, out _);
 
     private string Destination(string? printerName, PrintOptions options)
     {
         var parts = new List<string> { _root };
-        if (printerName is not null)
+        parts.Add(printerName ?? QueueFolders.DefaultPrinter);
+
+        if (PrintOptionFolders.FolderFor(options.Duplex) is { } duplex)
         {
-            parts.Add(printerName);
+            parts.Add(duplex);
         }
 
         if (PrintOptionFolders.FolderFor(options.Orientation) is { } orientation)
         {
             parts.Add(orientation);
-        }
-
-        if (PrintOptionFolders.FolderFor(options.Duplex) is { } duplex)
-        {
-            parts.Add(duplex);
         }
 
         return Path.Combine([.. parts]);

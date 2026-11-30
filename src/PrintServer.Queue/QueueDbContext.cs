@@ -48,6 +48,8 @@ public sealed class QueueDbContext(DbContextOptions<QueueDbContext> options) : D
 
             job.Property(j => j.DuplexPhase).HasColumnName("duplex_phase").HasDefaultValue(ManualDuplexPhase.None);
 
+            job.Property(j => j.QueueRoot).HasColumnName("queue_root").HasDefaultValue(string.Empty).IsRequired();
+
             job.HasIndex(j => new { j.OriginDirectory, j.FileName, j.FileCreatedAt, j.FileHash })
                 .HasDatabaseName("ux_jobs_active_file")
                 .IsUnique()

@@ -40,21 +40,23 @@ Oppure con variabili d'ambiente, ad esempio per una prova: `Watcher__Path=/tmp/i
 
 ## Come funziona
 
-**Una cartella per stampante.** I file nella cartella principale non hanno una stampante. Un file in una sottocartella di primo livello prende il nome della sottocartella come stampante:
+**Una cartella per stampante.** I file per la stampante predefinita vanno nella cartella `default-printer`; un file in qualsiasi altra sottocartella di primo livello prende il nome della sottocartella come stampante:
 
 ```
 inbox/
-  fattura.pdf              senza stampante (quella predefinita)
-  Ufficio/
-    etichetta.pdf          stampante "Ufficio"
-  processing/              ignorata (gestita dalla coda)
-  processed/               ignorata
-  errors/                  ignorata
+  default-printer/         la stampante predefinita, con le sue cartelle di modalità (vedi sotto)
+  Ufficio/                 stampante "Ufficio", con le sue cartelle di modalità
+  processing/              i file dei lavori attivi (gestita dalla coda, ignorata)
+  processed/               lavori completati, tutti in questa cartella
+  errors/                  ignorata (gestita dalla coda)
   stalled/                 ignorata
   duplicates/              ignorata
+  cancelled/               ignorata
 ```
 
-Il nome della sottocartella è un dato non fidato: il watcher non verifica che la stampante esista, lo farà il worker.
+Le cartelle della coda esistono una volta sola, nella cartella osservata: mai dentro la cartella di una stampante o di una modalità. Un file messo direttamente nella cartella osservata va ancora alla stampante predefinita (la vecchia struttura continua a funzionare). Il nome della sottocartella è un dato non fidato: il watcher non verifica che la stampante esista, lo farà il worker.
+
+Le cartelle di `default-printer` e di ogni stampante elencata dal backend (tranne quella predefinita, che usa `default-printer`) le crea il server all'avvio e le ricontrolla ogni minuto, così la struttura è sempre la stessa. Una stampante non può chiamarsi `default-printer`, come una cartella della coda o come una cartella di modalità.
 
 **Orientamento e fronte/retro.** Dentro la cartella di una stampante, sottocartelle con un nome riservato impostano come stampare i file che contengono:
 
@@ -69,14 +71,15 @@ Il nome della sottocartella è un dato non fidato: il watcher non verifica che l
 ```
 inbox/
   Ufficio/
-    etichetta.pdf                       impostazioni predefinite della stampante
-    landscape/relazione.pdf                      orizzontale
-    landscape/two-sided-long-edge/tabella.pdf    orizzontale, fronte e retro
-    two-sided-long-edge/landscape/tabella.pdf    lo stesso, in qualsiasi ordine
-  landscape/                                     stampante predefinita, orizzontale
+    etichetta.pdf                               impostazioni predefinite della stampante
+    portrait/  landscape/                       solo orientamento
+    one-sided/  two-sided-long-edge/  two-sided-short-edge/
+      portrait/  landscape/                     fronte/retro e orientamento, create in ognuna
+    two-sided-long-edge/landscape/tabella.pdf   orizzontale, fronte e retro
+  default-printer/                              le stesse cartelle, per la stampante predefinita
 ```
 
-Si possono annidare al massimo due cartelle (una per orientamento, una per fronte/retro); più in profondità non si guarda. Se si contraddicono, vince la più interna. Le cartelle riservate valgono anche nella cartella principale, per la stampante predefinita: per questo una stampante non può chiamarsi come una di esse. Le cartelle della coda (`processed`, `errors`, …) si creano dentro la cartella da cui arriva il file, quindi anche dentro `landscape/`. Un file senza queste cartelle usa le impostazioni predefinite della stampante.
+Il server crea questa struttura fissa per ogni stampante: le cartelle del fronte/retro con `portrait` e `landscape` dentro, e le due cartelle di orientamento accanto. Si possono annidare al massimo due cartelle (una per fronte/retro, una per orientamento, o al contrario); più in profondità non si guarda. Se si contraddicono, vince la più interna. Le cartelle riservate valgono anche nella cartella principale, per la stampante predefinita: per questo una stampante non può chiamarsi come una di esse. Un file senza queste cartelle usa le impostazioni predefinite della stampante.
 
 **Stabilità.** Un file viene pubblicato solo quando dimensione e data di modifica non cambiano per `StabilityWindow`. Un file ancora in copia, o scritto a blocchi, non viene stampato a metà. Se un file sparisce prima di stabilizzarsi non viene pubblicato mai. Se viene riscritto dopo la pubblicazione, è pubblicato di nuovo dopo essersi stabilizzato.
 

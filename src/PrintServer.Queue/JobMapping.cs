@@ -36,6 +36,7 @@ internal static class JobMapping
             SourceFormat = job.SourceFormat,
             DocumentFormat = job.SourceFormat,
             OptionsJson = SerializeOptions(job.Options),
+            QueueRoot = job.QueueRoot,
             State = JobState.Pending,
             CreatedAt = now,
         };
@@ -67,6 +68,7 @@ internal static class JobMapping
             entity.StartedAt,
             entity.FinishedAt,
             entity.LastBlockedAt,
-            entity.DuplexPhase);
+            entity.DuplexPhase,
+            entity.QueueRoot);
     }
 }

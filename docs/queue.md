@@ -88,7 +88,7 @@ Per trovare le impostazioni giuste, stampa una volta un PDF di 4 pagine con i nu
 
 ## Cartelle
 
-Dentro la cartella da cui arriva il file (la principale o la sottocartella di una stampante) il server crea:
+Il server crea queste cartelle una volta sola, dentro la cartella osservata (mai dentro la cartella di una stampante o di una modalità):
 
 | Cartella | Contenuto |
 |---|---|
@@ -99,7 +99,7 @@ Dentro la cartella da cui arriva il file (la principale o la sottocartella di un
 | `duplicates/` | File arrivati mentre lo stesso file era già in coda. |
 | `cancelled/` | Lavori annullati dall'utente. |
 
-Tutte sono ignorate dal watcher.
+Tutte sono ignorate dal watcher. I lavori messi in coda da una versione precedente tengono i file nelle cartelle accanto al file da cui arrivano, e finiscono lì.
 
 **Aggiornare da una versione precedente.** I nomi erano in italiano (`processati`, `errori`, `stallo`, `duplicati`, `annullati`; per le opzioni di stampa `verticale`, `orizzontale`, `fronte`, `fronte-retro`, `fronte-retro-corto`). Gli stati nel database si rinominano da soli all'avvio (migrazione `EnglishStateNames`), ma le cartelle no: prima di avviare la nuova versione rinomina quelle esistenti (o svuotale), altrimenti il watcher non le riconosce più come cartelle della coda e ne ripubblica i file. Le cartelle delle opzioni (`orizzontale/` e simili) vanno rinominate allo stesso modo: i file messi in `orizzontale/` verrebbero visti come file di una stampante chiamata "orizzontale".
 
