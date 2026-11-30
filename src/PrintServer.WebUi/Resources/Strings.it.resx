@@ -76,6 +76,10 @@
   <data name="Add.Duplex" xml:space="preserve"><value>Fronte/retro</value></data>
   <data name="Add.Default" xml:space="preserve"><value>Predefinito</value></data>
   <data name="Add.DefaultPrinter" xml:space="preserve"><value>Predefinita</value></data>
+  <data name="Add.Copies" xml:space="preserve"><value>Copie</value></data>
+  <data name="Add.Collation" xml:space="preserve"><value>Fascicolazione</value></data>
+  <data name="Add.Uncollated" xml:space="preserve"><value>Non fascicolate (raggruppate: 1-1, 2-2)</value></data>
+  <data name="Add.Collated" xml:space="preserve"><value>Fascicolate (in sequenza: 1-2, 1-2)</value></data>
   <data name="Add.Portrait" xml:space="preserve"><value>Verticale</value></data>
   <data name="Add.Landscape" xml:space="preserve"><value>Orizzontale</value></data>
   <data name="Add.OneSided" xml:space="preserve"><value>Solo fronte</value></data>

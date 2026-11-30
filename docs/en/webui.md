@@ -9,7 +9,7 @@ The server has a web page (Blazor Server, in English or Italian) to see the queu
 | `/` Status | How many jobs per state, printers with paper/toner/errors, latest jobs | view |
 | `/jobs` Jobs | List with filter by state and file name, pages of 25 | view (actions: manage) |
 | `/jobs/{id}` | All the data of a job: error, attempts, times, folder, file | view (actions: manage) |
-| `/add` Add | Upload one or more files choosing printer, orientation and duplex | add |
+| `/add` Add | Upload one or more files choosing printer, orientation, duplex, copies and collation | add |
 
 A job in manual two-sided printing (see [queue](queue.html)) waits in `awaiting-flip` until you press **Continue**. This is the only action that also works **without a sign-in**: the page opened on the machine itself in read-only mode shows the button. With sign-in it needs the manage permission.
 
