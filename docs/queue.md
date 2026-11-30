@@ -51,7 +51,7 @@ All'avvio il database viene creato o aggiornato con le migrazioni e passa in mod
 | `awaiting-flip` | Fronte/retro manuale: le pagine sul fronte sono stampate, il lavoro aspetta che i fogli vengano capovolti. |
 | `cancelled` | Annullato dall'utente mentre era in attesa, in conversione, in stampa o in attesa del capovolgimento. |
 
-Ogni lavoro conserva anche stampante, formato del documento, hash, dimensione, data di creazione del file e le opzioni di stampa (orientamento, fronte/retro, copie). Orientamento e fronte/retro vengono dalle cartelle `landscape`, `two-sided-long-edge` e simili (vedi [cartella osservata](watcher.html)); le copie sono sempre una.
+Ogni lavoro conserva anche stampante, formato del documento, hash, dimensione, data di creazione del file e le opzioni di stampa (orientamento, fronte/retro, copie, fascicolazione). Tutte vengono dalle cartelle `landscape`, `two-sided-long-edge`, `2-collated` e simili (vedi [cartella osservata](watcher.html)); senza queste cartelle c'è una copia sola.
 
 ## Fronte/retro manuale
 
@@ -117,7 +117,7 @@ Un file è identificato da cartella di origine, nome, data di creazione e hash S
 Ogni `PollInterval` il worker fa due cose, in quest'ordine.
 
 1. **Controlla i lavori `printing`.** Chiede al backend lo stato: se è completato il lavoro passa a `completed` e il file a `processed/`; se è in errore conta come tentativo fallito; altrimenti applica la regola dello stallo (sotto). Se il backend non risponde il lavoro resta com'è.
-2. **Invia i lavori `pending`**, dal più vecchio. Un lavoro alla volta per stampante, stampanti diverse in parallelo: una stampante ferma non blocca le altre. Una stampante nominata dalla sottocartella si cerca senza distinguere le maiuscole; senza sottocartella si usa quella predefinita. Il lavoro riceve il numero di copie delle sue opzioni.
+2. **Invia i lavori `pending`**, dal più vecchio. Un lavoro alla volta per stampante, stampanti diverse in parallelo: una stampante ferma non blocca le altre. Una stampante nominata dalla sottocartella si cerca senza distinguere le maiuscole; senza sottocartella si usa quella predefinita. Il lavoro riceve numero di copie e fascicolazione dalle sue opzioni (con il fronte/retro manuale le copie sono già disposte nei file e ogni file viene inviato una volta).
 
 **Tentativi.** Se il backend rifiuta il lavoro, genera un errore o segnala un errore di stampa, il lavoro torna `pending` con il motivo salvato e riparte dopo `RetryBaseDelay × 2^(tentativo-1)`: con i valori predefiniti 30 s, 1 min, 2 min, 4 min. Al quinto tentativo fallito diventa `failed` e il file va in `errors/`.
 

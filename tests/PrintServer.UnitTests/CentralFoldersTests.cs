@@ -29,7 +29,7 @@ public sealed class CentralFoldersTests : IDisposable
 
     private Task RunAsync() => _h.Processor.RunOnceAsync(CancellationToken.None);
 
-    private static IEnumerable<string> Directories(string root, string name) =>
+    private static string[] Directories(string root, string name) =>
         Directory.GetDirectories(root, name, SearchOption.AllDirectories);
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class CentralFoldersTests : IDisposable
         var job = await _h.GetAsync(result.JobId!.Value);
         Assert.Equal(JobState.Completed, job.State);
         Assert.Equal(Path.Combine(_h.Inbox, "processed", "a.pdf"), job.DocumentPath);
-        Assert.Empty(Directories(_h.Inbox, "processed").Where(directory => directory != Path.Combine(_h.Inbox, "processed")));
+        Assert.DoesNotContain(Directories(_h.Inbox, "processed"), directory => directory != Path.Combine(_h.Inbox, "processed"));
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class CentralFoldersTests : IDisposable
         var duplicate = await _h.IntakeAsync(Central("Office", "a.pdf"));
 
         Assert.Equal(IntakeOutcome.Duplicate, duplicate.Outcome);
-        Assert.Equal(1, Directory.GetFiles(Path.Combine(_h.Inbox, "duplicates")).Length);
+        Assert.Single(Directory.GetFiles(Path.Combine(_h.Inbox, "duplicates")));
 
         await _h.Queue.Store.FailAsync(first.JobId!.Value, "boom", CancellationToken.None);
         var failed = await _h.GetAsync(first.JobId.Value);
@@ -107,21 +107,26 @@ public sealed class CentralFoldersTests : IDisposable
     {
         var created = FolderLayout.Ensure(_folder, ["Office"]);
 
+        var copies = new[] { "1", "2-collated", "2-uncollated", "3-collated", "3-uncollated", "4-collated", "4-uncollated", "5-collated", "5-uncollated" };
         foreach (var printer in new[] { "default-printer", "Office" })
         {
-            foreach (var path in new[]
+            foreach (var duplex in new[] { "one-sided", "two-sided-long-edge", "two-sided-short-edge" })
             {
-                "portrait", "landscape", "one-sided", "two-sided-long-edge", "two-sided-short-edge",
-                Path.Combine("one-sided", "portrait"), Path.Combine("one-sided", "landscape"),
-                Path.Combine("two-sided-long-edge", "portrait"), Path.Combine("two-sided-long-edge", "landscape"),
-                Path.Combine("two-sided-short-edge", "portrait"), Path.Combine("two-sided-short-edge", "landscape"),
-            })
-            {
-                Assert.True(Directory.Exists(Path.Combine(_folder, printer, path)), $"{printer}/{path}");
+                foreach (var orientation in new[] { "portrait", "landscape" })
+                {
+                    foreach (var folder in copies)
+                    {
+                        var path = Path.Combine(_folder, printer, duplex, orientation, folder);
+                        Assert.True(Directory.Exists(path), path);
+                    }
+                }
             }
+
+            Assert.False(Directory.Exists(Path.Combine(_folder, printer, "portrait")));
+            Assert.False(Directory.Exists(Path.Combine(_folder, printer, "landscape")));
         }
 
-        Assert.Equal(22, created.Count);
+        Assert.Equal(2 * (3 + 6 + (6 * 9)), created.Count);
         Assert.Empty(FolderLayout.Ensure(_folder, ["Office"]));
         Assert.False(Directory.Exists(Path.Combine(_folder, "processing")));
     }
@@ -130,6 +135,8 @@ public sealed class CentralFoldersTests : IDisposable
     [InlineData("processed")]
     [InlineData("default-printer")]
     [InlineData("landscape")]
+    [InlineData("3")]
+    [InlineData("2-collated")]
     [InlineData("a/b")]
     [InlineData(" Office")]
     [InlineData("..")]
@@ -143,7 +150,7 @@ public sealed class CentralFoldersTests : IDisposable
     [Fact]
     public void FilesInTheDefaultPrinterFolderUseTheDefaultPrinterAndTheirFolderOptions()
     {
-        var path = Path.Combine(_folder, "default-printer", "two-sided-long-edge", "landscape");
+        var path = Path.Combine(_folder, "default-printer", "two-sided-long-edge", "landscape", "3-collated");
         Directory.CreateDirectory(path);
         File.WriteAllText(Path.Combine(path, "a.pdf"), "x");
         File.WriteAllText(Path.Combine(_folder, "root.pdf"), "x");
@@ -153,7 +160,7 @@ public sealed class CentralFoldersTests : IDisposable
 
         var inFolder = Assert.Single(scanned, file => file.Entry.Path.EndsWith("a.pdf", StringComparison.Ordinal));
         Assert.Null(inFolder.PrinterName);
-        Assert.Equal(new PrintOptions(PageOrientation.Landscape, DuplexMode.TwoSidedLongEdge), inFolder.Options);
+        Assert.Equal(new PrintOptions(PageOrientation.Landscape, DuplexMode.TwoSidedLongEdge, 3, Collate: true), inFolder.Options);
         Assert.Contains(scanned, file => file.Entry.Path.EndsWith("root.pdf", StringComparison.Ordinal) && file.PrinterName is null);
     }
 
@@ -169,8 +176,8 @@ public sealed class CentralFoldersTests : IDisposable
 
         await service.EnsureOnceAsync(CancellationToken.None);
 
-        Assert.True(Directory.Exists(Path.Combine(_folder, "Labels", "two-sided-long-edge", "landscape")));
-        Assert.True(Directory.Exists(Path.Combine(_folder, "default-printer", "one-sided", "portrait")));
+        Assert.True(Directory.Exists(Path.Combine(_folder, "Labels", "two-sided-long-edge", "landscape", "3-collated")));
+        Assert.True(Directory.Exists(Path.Combine(_folder, "default-printer", "one-sided", "portrait", "1")));
         Assert.False(Directory.Exists(Path.Combine(_folder, "Main")));
     }
 
@@ -182,7 +189,7 @@ public sealed class CentralFoldersTests : IDisposable
 
         await service.EnsureOnceAsync(CancellationToken.None);
 
-        Assert.True(Directory.Exists(Path.Combine(_folder, "default-printer", "landscape")));
+        Assert.True(Directory.Exists(Path.Combine(_folder, "default-printer", "one-sided", "landscape")));
     }
 
     private sealed class ServiceProviderOf(IPrinterBackend backend) : IServiceProvider

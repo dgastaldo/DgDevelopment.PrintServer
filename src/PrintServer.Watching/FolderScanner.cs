@@ -5,7 +5,7 @@ namespace PrintServer.Watching;
 
 internal sealed class FolderScanner
 {
-    private const int MaxOptionDepth = 2;
+    private const int MaxOptionDepth = 3;
 
     private readonly IFileSystem _fileSystem;
     private readonly FileFilter _filter;

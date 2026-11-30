@@ -1,7 +1,18 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
 namespace PrintServer.Core.Printing;
 
-public static class PrintOptionFolders
+public static partial class PrintOptionFolders
 {
+    public const int MaxCopies = 99;
+
+    public const int LayoutMaxCopies = 5;
+
+    public const string CollatedSuffix = "-collated";
+
+    public const string UncollatedSuffix = "-uncollated";
+
     public const string Portrait = "portrait";
 
     public const string Landscape = "landscape";
@@ -14,20 +25,72 @@ public static class PrintOptionFolders
 
     public static IReadOnlyList<string> All { get; } = [Portrait, Landscape, OneSided, TwoSidedLongEdge, TwoSidedShortEdge];
 
-    public static IReadOnlyList<string> Layout { get; } =
-    [
-        Portrait,
-        Landscape,
-        OneSided,
-        Path.Combine(OneSided, Portrait),
-        Path.Combine(OneSided, Landscape),
-        TwoSidedLongEdge,
-        Path.Combine(TwoSidedLongEdge, Portrait),
-        Path.Combine(TwoSidedLongEdge, Landscape),
-        TwoSidedShortEdge,
-        Path.Combine(TwoSidedShortEdge, Portrait),
-        Path.Combine(TwoSidedShortEdge, Landscape),
-    ];
+    public static IReadOnlyList<string> CopiesLayout { get; } = BuildCopiesLayout();
+
+    public static IReadOnlyList<string> Layout { get; } = BuildLayout();
+
+    public static string? CopiesFolderFor(int copies, bool collate)
+    {
+        if (copies < 2)
+        {
+            return null;
+        }
+
+        return copies.ToString(CultureInfo.InvariantCulture) + (collate ? CollatedSuffix : UncollatedSuffix);
+    }
+
+    public static bool TryParseCopies(string folderName, out int copies, out bool collate)
+    {
+        ArgumentNullException.ThrowIfNull(folderName);
+
+        copies = 0;
+        collate = false;
+        var match = CopiesFolder().Match(folderName);
+        if (!match.Success)
+        {
+            return false;
+        }
+
+        copies = int.Parse(match.Groups["n"].Value, CultureInfo.InvariantCulture);
+        if (copies is < 1 or > MaxCopies)
+        {
+            return false;
+        }
+
+        collate = match.Groups["kind"].Value.Equals("collated", StringComparison.OrdinalIgnoreCase);
+        return true;
+    }
+
+    private static string[] BuildCopiesLayout()
+    {
+        var folders = new List<string> { "1" };
+        for (var copies = 2; copies <= LayoutMaxCopies; copies++)
+        {
+            folders.Add(CopiesFolderFor(copies, collate: true)!);
+            folders.Add(CopiesFolderFor(copies, collate: false)!);
+        }
+
+        return [.. folders];
+    }
+
+    private static string[] BuildLayout()
+    {
+        var folders = new List<string>();
+        foreach (var duplex in new[] { OneSided, TwoSidedLongEdge, TwoSidedShortEdge })
+        {
+            folders.Add(duplex);
+            foreach (var orientation in new[] { Portrait, Landscape })
+            {
+                folders.Add(Path.Combine(duplex, orientation));
+                folders.AddRange(CopiesLayout.Select(copies => Path.Combine(duplex, orientation, copies)));
+            }
+        }
+
+        return [.. folders];
+    }
+
+    [GeneratedRegex(@"^(?<n>[0-9]{1,3})(-(?<kind>collated|uncollated))?$", RegexOptions.IgnoreCase)]
+    private static partial Regex CopiesFolder();
 
     public static string? FolderFor(PageOrientation orientation) => orientation switch
     {
@@ -48,6 +111,12 @@ public static class PrintOptionFolders
     {
         ArgumentNullException.ThrowIfNull(folderName);
         ArgumentNullException.ThrowIfNull(current);
+
+        if (TryParseCopies(folderName, out var copies, out var collate))
+        {
+            applied = current with { Copies = copies, Collate = collate };
+            return true;
+        }
 
         applied = folderName.ToUpperInvariant() switch
         {

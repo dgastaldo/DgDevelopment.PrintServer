@@ -1,6 +1,6 @@
 namespace PrintServer.Core.Printing;
 
-public sealed record DuplexSplitSettings(bool ReverseBackPages, bool RotateBackPages);
+public sealed record DuplexSplitSettings(bool ReverseBackPages, bool RotateBackPages, int Copies = 1, bool Collate = false);
 
 public sealed record DuplexSplitResult(bool Succeeded, int PageCount, string? Error)
 {

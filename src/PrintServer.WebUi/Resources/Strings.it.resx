@@ -85,6 +85,8 @@
   <data name="Add.Added" xml:space="preserve"><value>{0}: aggiunto, sarà accodato tra pochi secondi.</value></data>
   <data name="Add.Failed" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="Options.Defaults" xml:space="preserve"><value>Predefinite</value></data>
+  <data name="Options.CopiesCollated" xml:space="preserve"><value>{0} copie (fascicolate)</value></data>
+  <data name="Options.CopiesUncollated" xml:space="preserve"><value>{0} copie (non fascicolate)</value></data>
   <data name="Options.Separator" xml:space="preserve"><value>, </value></data>
   <data name="Error.Denied" xml:space="preserve"><value>Non hai il permesso per questa operazione.</value></data>
   <data name="Error.QueueOff" xml:space="preserve"><value>La coda non è attiva: manca la cartella osservata (Watcher:Path).</value></data>

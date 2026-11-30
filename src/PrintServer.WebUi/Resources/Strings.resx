@@ -85,6 +85,8 @@
   <data name="Add.Added" xml:space="preserve"><value>{0}: added, it will be queued in a few seconds.</value></data>
   <data name="Add.Failed" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="Options.Defaults" xml:space="preserve"><value>Defaults</value></data>
+  <data name="Options.CopiesCollated" xml:space="preserve"><value>{0} copies (collated)</value></data>
+  <data name="Options.CopiesUncollated" xml:space="preserve"><value>{0} copies (uncollated)</value></data>
   <data name="Options.Separator" xml:space="preserve"><value>, </value></data>
   <data name="Error.Denied" xml:space="preserve"><value>You do not have permission for this operation.</value></data>
   <data name="Error.QueueOff" xml:space="preserve"><value>The queue is not active: the watched folder (Watcher:Path) is missing.</value></data>

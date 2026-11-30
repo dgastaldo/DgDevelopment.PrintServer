@@ -173,7 +173,7 @@ public sealed partial class JobProcessor
             return;
         }
 
-        var plan = new SendPlan(JobPaths.PrintFile(job), job.Options.Duplex);
+        var plan = new SendPlan(JobPaths.PrintFile(job), job.Options.Duplex, job.Options.Copies);
         if (job.DuplexPhase != ManualDuplexPhase.None || _manualDuplex.AppliesTo(printer, job.Options.Duplex))
         {
             var manual = await PrepareManualAsync(job, ct).ConfigureAwait(false);
@@ -191,10 +191,11 @@ public sealed partial class JobProcessor
             var request = new PrintRequest(
                 plan.File,
                 printer.Name,
-                job.Options.Copies,
+                plan.Copies,
                 job.FileName,
                 job.Options.Orientation,
-                plan.Duplex);
+                plan.Duplex,
+                job.Options.Collate);
             result = await _backend.PrintAsync(request, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsBackendFailure(ex))
@@ -231,7 +232,7 @@ public sealed partial class JobProcessor
             var back = JobPaths.BackFile(job);
             if (_files.Exists(back))
             {
-                return new SendPlan(back, DuplexMode.Default);
+                return new SendPlan(back, DuplexMode.Default, 1);
             }
 
             await FailAsync(job, "The file with the back pages is missing.", ct).ConfigureAwait(false);
@@ -242,7 +243,7 @@ public sealed partial class JobProcessor
         var front = JobPaths.FrontFile(job);
         if (job.DuplexPhase == ManualDuplexPhase.Front && _files.Exists(front) && _files.Exists(JobPaths.BackFile(job)))
         {
-            return new SendPlan(front, DuplexMode.Default);
+            return new SendPlan(front, DuplexMode.Default, 1);
         }
 
         if (!string.Equals(job.DocumentFormat, DocumentFormats.Pdf, StringComparison.OrdinalIgnoreCase)
@@ -253,7 +254,7 @@ public sealed partial class JobProcessor
         }
 
         var split = await Task.Run(
-            () => _splitter.Split(source, front, JobPaths.BackFile(job), job.Options.Duplex, _manualDuplex.ToSplitSettings()),
+            () => _splitter.Split(source, front, JobPaths.BackFile(job), job.Options.Duplex, _manualDuplex.ToSplitSettings(job.Options)),
             ct).ConfigureAwait(false);
         if (!split.Succeeded)
         {
@@ -263,15 +264,15 @@ public sealed partial class JobProcessor
 
         if (split.PageCount < 2)
         {
-            return new SendPlan(source, DuplexMode.Default);
+            return new SendPlan(source, DuplexMode.Default, job.Options.Copies);
         }
 
         await _store.SetDuplexPhaseAsync(job.Id, ManualDuplexPhase.Front, ct).ConfigureAwait(false);
         LogManualDuplex(job.Id, job.FileName, split.PageCount);
-        return new SendPlan(front, DuplexMode.Default);
+        return new SendPlan(front, DuplexMode.Default, 1);
     }
 
-    private sealed record SendPlan(string File, DuplexMode Duplex);
+    private sealed record SendPlan(string File, DuplexMode Duplex, int Copies);
 
     private async Task CancelOrphanAsync(Job job, string backendJobId, CancellationToken ct)
     {

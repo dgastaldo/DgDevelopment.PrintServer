@@ -6,7 +6,8 @@ namespace PrintServer.Watching;
 public static class FolderLayout
 {
     public static bool IsUsablePrinterFolder(string name) =>
-        name.Length is > 0 and <= 128
+        name is not null
+        && name.Length is > 0 and <= 128
         && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
         && name.Trim() == name
         && name is not ("." or "..")

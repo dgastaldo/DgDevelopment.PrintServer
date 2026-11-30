@@ -199,6 +199,13 @@ public sealed class IppBackend(HttpClient httpClient, IOptions<IppOptions> optio
             attributes.Add(IppAttribute.Keywords("sides", sides));
         }
 
+        if (request.Copies > 1)
+        {
+            attributes.Add(IppAttribute.Keywords(
+                "multiple-document-handling",
+                request.Collate ? "separate-documents-collated-copies" : "separate-documents-uncollated-copies"));
+        }
+
         return attributes;
     }
 

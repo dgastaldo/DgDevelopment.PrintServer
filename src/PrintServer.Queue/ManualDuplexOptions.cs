@@ -31,5 +31,6 @@ public sealed class ManualDuplexOptions
         return Enabled && printer.Duplex == DuplexSupport.NotSupported;
     }
 
-    public DuplexSplitSettings ToSplitSettings() => new(ReverseBackPages, RotateBackPages);
+    public DuplexSplitSettings ToSplitSettings(PrintOptions? options = null) =>
+        new(ReverseBackPages, RotateBackPages, options?.Copies ?? 1, options?.Collate ?? false);
 }

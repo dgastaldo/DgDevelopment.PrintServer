@@ -58,7 +58,7 @@ Le cartelle della coda esistono una volta sola, nella cartella osservata: mai de
 
 Le cartelle di `default-printer` e di ogni stampante elencata dal backend (tranne quella predefinita, che usa `default-printer`) le crea il server all'avvio e le ricontrolla ogni minuto, così la struttura è sempre la stessa. Una stampante non può chiamarsi `default-printer`, come una cartella della coda o come una cartella di modalità.
 
-**Orientamento e fronte/retro.** Dentro la cartella di una stampante, sottocartelle con un nome riservato impostano come stampare i file che contengono:
+**Orientamento, fronte/retro e copie.** Dentro la cartella di una stampante, sottocartelle con un nome riservato impostano come stampare i file che contengono:
 
 | Cartella | Effetto |
 |---|---|
@@ -67,19 +67,24 @@ Le cartelle di `default-printer` e di ogni stampante elencata dal backend (trann
 | `one-sided` | solo fronte |
 | `two-sided-long-edge` | fronte e retro, rilegatura sul lato lungo |
 | `two-sided-short-edge` | fronte e retro, rilegatura sul lato corto |
+| `1` | una copia (il predefinito) |
+| `2-collated` … `5-collated` | quel numero di copie, **fascicolate** (in sequenza): tutto il documento, poi di nuovo tutto il documento (1-2-3, 1-2-3) |
+| `2-uncollated` … `5-uncollated` | quel numero di copie, **non fascicolate** (raggruppate): ogni pagina ripetuta prima della successiva (1-1, 2-2, 3-3) |
+
+Funzionano anche altri numeri, fino a 99, se crei tu la cartella (`12-collated`); un numero semplice come `3` equivale a `3-uncollated`. Una copia sola non ha la variante fascicolata.
 
 ```
 inbox/
   Ufficio/
-    etichetta.pdf                               impostazioni predefinite della stampante
-    portrait/  landscape/                       solo orientamento
+    etichetta.pdf                                   impostazioni predefinite della stampante
     one-sided/  two-sided-long-edge/  two-sided-short-edge/
-      portrait/  landscape/                     fronte/retro e orientamento, create in ognuna
-    two-sided-long-edge/landscape/tabella.pdf   orizzontale, fronte e retro
-  default-printer/                              le stesse cartelle, per la stampante predefinita
+      portrait/  landscape/                         create in ognuna
+        1/  2-collated/  2-uncollated/ … 5-collated/  5-uncollated/
+    two-sided-long-edge/landscape/2-collated/tabella.pdf    orizzontale, fronte e retro, 2 copie fascicolate
+  default-printer/                                  le stesse cartelle, per la stampante predefinita
 ```
 
-Il server crea questa struttura fissa per ogni stampante: le cartelle del fronte/retro con `portrait` e `landscape` dentro, e le due cartelle di orientamento accanto. Si possono annidare al massimo due cartelle (una per fronte/retro, una per orientamento, o al contrario); più in profondità non si guarda. Se si contraddicono, vince la più interna. Le cartelle riservate valgono anche nella cartella principale, per la stampante predefinita: per questo una stampante non può chiamarsi come una di esse. Un file senza queste cartelle usa le impostazioni predefinite della stampante.
+Il server crea questa struttura fissa per ogni stampante: le tre cartelle del fronte/retro, `portrait` e `landscape` dentro ognuna, e le cartelle delle copie (`1`, e da 2 a 5 quelle fascicolate e non) dentro queste. Le cartelle del solo orientamento o delle sole copie (per esempio `Ufficio/landscape/`) si capiscono ancora se le crei tu. Si possono annidare al massimo tre cartelle, in qualsiasi ordine (fronte/retro, orientamento, copie); più in profondità non si guarda. Se si contraddicono, vince la più interna. Le cartelle riservate valgono anche nella cartella principale, per la stampante predefinita: per questo una stampante non può chiamarsi come una di esse. Un file senza queste cartelle usa le impostazioni predefinite della stampante.
 
 **Stabilità.** Un file viene pubblicato solo quando dimensione e data di modifica non cambiano per `StabilityWindow`. Un file ancora in copia, o scritto a blocchi, non viene stampato a metà. Se un file sparisce prima di stabilizzarsi non viene pubblicato mai. Se viene riscritto dopo la pubblicazione, è pubblicato di nuovo dopo essersi stabilizzato.
 
