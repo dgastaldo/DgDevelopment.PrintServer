@@ -72,7 +72,7 @@ public sealed partial class FolderLayoutService : BackgroundService
         try
         {
             var printers = await _backend.ListPrintersAsync(ct).ConfigureAwait(false);
-            return [.. printers.Where(printer => !printer.IsDefault).Select(printer => printer.Name)];
+            return [.. printers.Select(printer => printer.Name)];
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException or TimeoutException)
         {

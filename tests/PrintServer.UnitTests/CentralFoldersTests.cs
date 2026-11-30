@@ -165,7 +165,7 @@ public sealed class CentralFoldersTests : IDisposable
     }
 
     [Fact]
-    public async Task TheServiceCreatesTheFoldersOfThePrintersThatAreNotTheDefault()
+    public async Task TheServiceCreatesTheFoldersOfEveryPrinterTheDefaultOneIncluded()
     {
         var backend = new ScriptedPrinterBackend();
         backend.Printers.Clear();
@@ -178,7 +178,7 @@ public sealed class CentralFoldersTests : IDisposable
 
         Assert.True(Directory.Exists(Path.Combine(_folder, "Labels", "two-sided-long-edge", "landscape", "3-collated")));
         Assert.True(Directory.Exists(Path.Combine(_folder, "default-printer", "one-sided", "portrait", "1")));
-        Assert.False(Directory.Exists(Path.Combine(_folder, "Main")));
+        Assert.True(Directory.Exists(Path.Combine(_folder, "Main", "one-sided", "portrait", "2-collated")));
     }
 
     [Fact]
