@@ -195,6 +195,12 @@ internal sealed class RacingJobStore(IJobStore inner) : IJobStore
 
     public Task<bool> RequeueAsync(Guid id, CancellationToken ct) => inner.RequeueAsync(id, ct);
 
+    public Task<bool> SetDuplexPhaseAsync(Guid id, ManualDuplexPhase phase, CancellationToken ct) => inner.SetDuplexPhaseAsync(id, phase, ct);
+
+    public Task<bool> AwaitFlipAsync(Guid id, CancellationToken ct) => inner.AwaitFlipAsync(id, ct);
+
+    public Task<bool> ResumeAfterFlipAsync(Guid id, CancellationToken ct) => inner.ResumeAfterFlipAsync(id, ct);
+
     public Task<bool> UpdateDocumentPathAsync(Guid id, string documentPath, CancellationToken ct) =>
         inner.UpdateDocumentPathAsync(id, documentPath, ct);
 }
@@ -211,7 +217,8 @@ internal sealed class QueueHarness : IDisposable
         Stalls = new StallEvaluator(Backend, Queue.Store, Files, Microsoft.Extensions.Options.Options.Create(Options), Queue.Time, NullLogger<StallEvaluator>.Instance);
         Intake = new JobIntake(Queue.Store, Files, Stalls, NullLogger<JobIntake>.Instance);
         Recovery = new JobRecovery(Backend, Queue.Store, Files, NullLogger<JobRecovery>.Instance);
-        Processor = new JobProcessor(Backend, Queue.Store, Files, Stalls, Converter, new RetryPolicy(Microsoft.Extensions.Options.Options.Create(Options), Queue.Time), NullLogger<JobProcessor>.Instance);
+        Preparer = new JobDocumentPreparer(Converter, Splitter, Microsoft.Extensions.Options.Options.Create(ManualDuplex), Files);
+        Processor = new JobProcessor(Backend, Queue.Store, Files, Stalls, Preparer, new RetryPolicy(Microsoft.Extensions.Options.Options.Create(Options), Queue.Time), NullLogger<JobProcessor>.Instance);
     }
 
     public SqliteQueueFixture Queue { get; }
@@ -219,6 +226,10 @@ internal sealed class QueueHarness : IDisposable
     public ScriptedPrinterBackend Backend { get; } = new();
 
     public ScriptedDocumentConverter Converter { get; } = new();
+
+    public ScriptedDuplexSplitter Splitter { get; } = new();
+
+    public ManualDuplexOptions ManualDuplex { get; } = new();
 
     public FlakyJobFiles Files { get; } = new();
 
@@ -229,6 +240,8 @@ internal sealed class QueueHarness : IDisposable
     public JobIntake Intake { get; }
 
     public JobRecovery Recovery { get; }
+
+    public JobDocumentPreparer Preparer { get; }
 
     public JobProcessor Processor { get; }
 
@@ -329,6 +342,38 @@ internal sealed class FailingFirstLookupJobStore(IJobStore inner) : IJobStore
 
     public Task<bool> RequeueAsync(Guid id, CancellationToken ct) => inner.RequeueAsync(id, ct);
 
+    public Task<bool> SetDuplexPhaseAsync(Guid id, ManualDuplexPhase phase, CancellationToken ct) => inner.SetDuplexPhaseAsync(id, phase, ct);
+
+    public Task<bool> AwaitFlipAsync(Guid id, CancellationToken ct) => inner.AwaitFlipAsync(id, ct);
+
+    public Task<bool> ResumeAfterFlipAsync(Guid id, CancellationToken ct) => inner.ResumeAfterFlipAsync(id, ct);
+
     public Task<bool> UpdateDocumentPathAsync(Guid id, string documentPath, CancellationToken ct) =>
         inner.UpdateDocumentPathAsync(id, documentPath, ct);
+}
+
+internal sealed class ScriptedDuplexSplitter : IDuplexSplitter
+{
+    public int PageCount { get; set; } = 4;
+
+    public string? FailWith { get; set; }
+
+    public List<(string Source, DuplexMode Mode, DuplexSplitSettings Settings)> Calls { get; } = [];
+
+    public DuplexSplitResult Split(string sourcePdf, string frontPdf, string backPdf, DuplexMode mode, DuplexSplitSettings settings)
+    {
+        Calls.Add((sourcePdf, mode, settings));
+        if (FailWith is not null)
+        {
+            return DuplexSplitResult.Failure(FailWith);
+        }
+
+        if (PageCount >= 2)
+        {
+            File.WriteAllText(frontPdf, "front");
+            File.WriteAllText(backPdf, "back");
+        }
+
+        return DuplexSplitResult.Success(PageCount);
+    }
 }

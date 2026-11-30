@@ -12,6 +12,10 @@ public static class JobPaths
         return documentPath + ConvertedSuffix;
     }
 
+    public static string FrontFile(Job job) => PrintFile(job) + ".front.pdf";
+
+    public static string BackFile(Job job) => PrintFile(job) + ".back.pdf";
+
     public static string PrintFile(Job job)
     {
         ArgumentNullException.ThrowIfNull(job);

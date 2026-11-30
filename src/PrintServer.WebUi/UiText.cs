@@ -35,6 +35,7 @@ public sealed class UiText(NavigationManager navigation)
         JobState.Failed => this["State.Failed"],
         JobState.Stalled => this["State.Stalled"],
         JobState.Cancelled => this["State.Cancelled"],
+        JobState.AwaitingFlip => this["State.AwaitingFlip"],
         _ => state.ToString(),
     };
 

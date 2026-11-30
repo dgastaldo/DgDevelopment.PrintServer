@@ -11,6 +11,7 @@ internal static class JobStateNames
     public const string Failed = "failed";
     public const string Stalled = "stalled";
     public const string Cancelled = "cancelled";
+    public const string AwaitingFlip = "awaiting-flip";
 
     public static string ToDatabase(JobState state) => state switch
     {
@@ -21,6 +22,7 @@ internal static class JobStateNames
         JobState.Failed => Failed,
         JobState.Stalled => Stalled,
         JobState.Cancelled => Cancelled,
+        JobState.AwaitingFlip => AwaitingFlip,
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Unknown job state."),
     };
 
@@ -33,6 +35,7 @@ internal static class JobStateNames
         Failed => JobState.Failed,
         Stalled => JobState.Stalled,
         Cancelled => JobState.Cancelled,
+        AwaitingFlip => JobState.AwaitingFlip,
         _ => throw new InvalidOperationException($"Unknown job state '{value}' in the database."),
     };
 }

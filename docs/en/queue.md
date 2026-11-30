@@ -48,9 +48,43 @@ At startup the database is created or upgraded with migrations and switched to W
 | `completed` | Printed. |
 | `failed` | Not printable or replaced: the reason is saved with the job. |
 | `stalled` | Stuck for too long without the printer reporting problems. |
-| `cancelled` | Cancelled by the user while pending, converting or printing. |
+| `awaiting-flip` | Manual two-sided printing: the front pages are printed, the job waits for the paper to be flipped. |
+| `cancelled` | Cancelled by the user while pending, converting, printing or waiting for the flip. |
 
 Each job also keeps its printer, document format, hash, size, the file's creation date and the print options (orientation, duplex, copies). Orientation and duplex come from the `landscape`, `two-sided-long-edge` and similar folders (see [watched folder](watcher.html)); the copies are always one.
+
+## Manual two-sided printing
+
+A printer without duplex unit (for example a Brother DCP-1610W) ignores `two-sided-long-edge` and `two-sided-short-edge`: it would print one side only. The backend tells the server whether the printer has two-sided printing (CUPS from the printer's options, IPP from `sides-supported`; the Windows spooler never has it). When the printer says it has none, the server prints the job in two steps:
+
+1. It splits the PDF into the odd pages (the fronts) and the even pages (the backs, in the right order for the stack) and prints the fronts. The job goes to `awaiting-flip`.
+2. You turn the stack of sheets over and put it back in the input tray, then press **Continue** in the [web page](webui.html). The server prints the backs and the job is `completed`.
+
+While a job waits for the flip, no other job is sent to that printer, so nobody prints on your flipped sheets; **Cancel** frees the printer. A document with an odd number of pages gets a blank back for the last sheet, and a single page is printed as it is. Only PDFs (or documents converted to PDF) can be split. If the printer does not say whether it has duplex, the server asks for the native two-sided printing as before.
+
+The way the stack goes back in the tray depends on the printer, so the pages can be adjusted in `appsettings.json`:
+
+```json
+{
+  "Printing": {
+    "ManualDuplex": {
+      "Enabled": true,
+      "Printers": ["DCP-1610W"],
+      "ReverseBackPages": true,
+      "RotateBackPages": false
+    }
+  }
+}
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `Enabled` | `true` | Use the manual mode for the printers that say they have no two-sided printing. |
+| `Printers` | none | Printers (by name) that always use the manual mode, even if they say they have duplex. |
+| `ReverseBackPages` | `true` | Print the backs from the last to the first, as a stack that came out face down needs. Set it to `false` if the backs come out in the wrong order. |
+| `RotateBackPages` | `false` | Turn the backs by 180°. Set it to `true` if the backs come out upside down; for `two-sided-short-edge` the meaning is inverted automatically. |
+
+To find the right settings, print a 4-page PDF with the page numbers in `two-sided-long-edge/` and check the sheets once.
 
 ## Folders
 

@@ -97,7 +97,8 @@ public sealed class SqliteJobStore(IDbContextFactory<QueueDbContext> factory, Ti
         using var db = factory.CreateDbContext();
         var updated = await db.Jobs
             .Where(j => j.Id == id
-                && (j.State == JobState.Pending || j.State == JobState.Converting || j.State == JobState.Printing))
+                && (j.State == JobState.Pending || j.State == JobState.Converting || j.State == JobState.Printing
+                    || j.State == JobState.AwaitingFlip))
             .ExecuteUpdateAsync(
                 set => set
                     .SetProperty(j => j.State, JobState.Cancelled)
@@ -129,6 +130,7 @@ public sealed class SqliteJobStore(IDbContextFactory<QueueDbContext> factory, Ti
                         .SetProperty(j => j.NextAttemptAt, (DateTimeOffset?)null)
                         .SetProperty(j => j.LastBlockedAt, (DateTimeOffset?)null)
                         .SetProperty(j => j.BackendJobId, (string?)null)
+                        .SetProperty(j => j.DuplexPhase, ManualDuplexPhase.None)
                         .SetProperty(j => j.DocumentFormat, j => j.SourceFormat),
                     ct)
                 .ConfigureAwait(false);
@@ -150,7 +152,8 @@ public sealed class SqliteJobStore(IDbContextFactory<QueueDbContext> factory, Ti
         var entities = await db.Jobs.AsNoTracking()
             .Where(j => j.OriginDirectory == originDirectory
                 && j.FileName == fileName
-                && (j.State == JobState.Pending || j.State == JobState.Converting || j.State == JobState.Printing))
+                && (j.State == JobState.Pending || j.State == JobState.Converting || j.State == JobState.Printing
+                    || j.State == JobState.AwaitingFlip))
             .OrderBy(j => j.CreatedAt)
             .ToListAsync(ct)
             .ConfigureAwait(false);
@@ -165,7 +168,12 @@ public sealed class SqliteJobStore(IDbContextFactory<QueueDbContext> factory, Ti
         {
             var now = time.GetUtcNow();
             var busyPrinters = await db.Jobs.AsNoTracking()
-                .Where(j => j.State == JobState.Printing)
+                .Where(j => j.State == JobState.Printing || j.State == JobState.AwaitingFlip)
+                .Select(j => j.PrinterName)
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+            var heldPrinters = await db.Jobs.AsNoTracking()
+                .Where(j => j.State == JobState.Pending && j.DuplexPhase == ManualDuplexPhase.Back)
                 .Select(j => j.PrinterName)
                 .ToListAsync(ct)
                 .ConfigureAwait(false);
@@ -173,12 +181,14 @@ public sealed class SqliteJobStore(IDbContextFactory<QueueDbContext> factory, Ti
                 .Where(j => j.State == JobState.Pending
                     && printable.Contains(j.DocumentFormat)
                     && (j.NextAttemptAt == null || j.NextAttemptAt <= now))
-                .OrderBy(j => j.CreatedAt)
+                .OrderByDescending(j => j.DuplexPhase == ManualDuplexPhase.Back)
+                .ThenBy(j => j.CreatedAt)
                 .Take(ClaimCandidates)
                 .ToListAsync(ct)
                 .ConfigureAwait(false);
 
-            var candidate = eligible.FirstOrDefault(j => !busyPrinters.Contains(j.PrinterName));
+            var candidate = eligible.FirstOrDefault(j => !busyPrinters.Contains(j.PrinterName)
+                && (j.DuplexPhase == ManualDuplexPhase.Back || !heldPrinters.Contains(j.PrinterName)));
             if (candidate is null)
             {
                 return null;
@@ -346,6 +356,50 @@ public sealed class SqliteJobStore(IDbContextFactory<QueueDbContext> factory, Ti
                     .SetProperty(j => j.StartedAt, (DateTimeOffset?)null)
                     .SetProperty(j => j.LastBlockedAt, (DateTimeOffset?)null)
                     .SetProperty(j => j.BackendJobId, (string?)null),
+                ct)
+            .ConfigureAwait(false);
+        return updated == 1;
+    }
+
+    public async Task<bool> SetDuplexPhaseAsync(Guid id, ManualDuplexPhase phase, CancellationToken ct)
+    {
+        using var db = factory.CreateDbContext();
+        var updated = await db.Jobs
+            .Where(j => j.Id == id && j.State == JobState.Printing)
+            .ExecuteUpdateAsync(set => set.SetProperty(j => j.DuplexPhase, phase), ct)
+            .ConfigureAwait(false);
+        return updated == 1;
+    }
+
+    public async Task<bool> AwaitFlipAsync(Guid id, CancellationToken ct)
+    {
+        using var db = factory.CreateDbContext();
+        var updated = await db.Jobs
+            .Where(j => j.Id == id && j.State == JobState.Printing && j.DuplexPhase == ManualDuplexPhase.Front)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(j => j.State, JobState.AwaitingFlip)
+                    .SetProperty(j => j.Attempts, 0)
+                    .SetProperty(j => j.LastError, (string?)null)
+                    .SetProperty(j => j.StartedAt, (DateTimeOffset?)null)
+                    .SetProperty(j => j.NextAttemptAt, (DateTimeOffset?)null)
+                    .SetProperty(j => j.LastBlockedAt, (DateTimeOffset?)null)
+                    .SetProperty(j => j.BackendJobId, (string?)null),
+                ct)
+            .ConfigureAwait(false);
+        return updated == 1;
+    }
+
+    public async Task<bool> ResumeAfterFlipAsync(Guid id, CancellationToken ct)
+    {
+        using var db = factory.CreateDbContext();
+        var updated = await db.Jobs
+            .Where(j => j.Id == id && j.State == JobState.AwaitingFlip)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(j => j.State, JobState.Pending)
+                    .SetProperty(j => j.DuplexPhase, ManualDuplexPhase.Back)
+                    .SetProperty(j => j.NextAttemptAt, (DateTimeOffset?)null),
                 ct)
             .ConfigureAwait(false);
         return updated == 1;
