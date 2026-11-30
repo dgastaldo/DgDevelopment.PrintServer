@@ -31,16 +31,11 @@ public static class JobStates
 
     public static bool TryParse(string? text, out JobState state)
     {
-        foreach (var candidate in All)
-        {
-            if (string.Equals(Name(candidate), text?.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                state = candidate;
-                return true;
-            }
-        }
-
-        state = default;
-        return false;
+        var match = All
+            .Where(candidate => string.Equals(Name(candidate), text?.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Cast<JobState?>()
+            .FirstOrDefault();
+        state = match ?? default;
+        return match is not null;
     }
 }
