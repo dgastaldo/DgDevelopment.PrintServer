@@ -5,6 +5,11 @@ using PrintServer.Queue;
 using PrintServer.Watching;
 using PrintServer.WebUi;
 
+if (args.Length > 0 && string.Equals(args[0], "user", StringComparison.OrdinalIgnoreCase))
+{
+    return await UserCommandHost.RunAsync(args[1..]).ConfigureAwait(false);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 MachineConfiguration.Add(
@@ -26,3 +31,4 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapWebUi();
 
 await app.RunAsync().ConfigureAwait(false);
+return 0;

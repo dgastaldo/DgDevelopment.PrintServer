@@ -11,4 +11,6 @@ public static class WebUiPermissions
     public const string AddPolicy = "WebUi.Add";
 
     public const string FlipPolicy = "WebUi.Flip";
+
+    public const string AdminPolicy = "WebUi.Admin";
 }

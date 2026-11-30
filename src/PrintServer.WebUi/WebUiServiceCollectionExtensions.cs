@@ -45,29 +45,46 @@ public static class WebUiServiceCollectionExtensions
         services.AddScoped<QueueView>();
         services.AddScoped<WebUiActions>();
 
+        services.AddSingleton<NetworkAccess>();
+        services.AddSingleton<LoginThrottle>();
+
         var authentication = services.AddAuthentication(scheme =>
         {
-            scheme.DefaultScheme = options.IsOidcConfigured ? CookieAuthenticationDefaults.AuthenticationScheme : LoopbackAuthenticationHandler.SchemeName;
-            scheme.DefaultChallengeScheme = options.IsOidcConfigured ? OpenIdConnectDefaults.AuthenticationScheme : LoopbackAuthenticationHandler.SchemeName;
+            scheme.DefaultScheme = options.RequiresLogin ? CookieAuthenticationDefaults.AuthenticationScheme : LoopbackAuthenticationHandler.SchemeName;
+            scheme.DefaultChallengeScheme = !options.RequiresLogin
+                ? LoopbackAuthenticationHandler.SchemeName
+                : options.LocalLogin ? CookieAuthenticationDefaults.AuthenticationScheme : OpenIdConnectDefaults.AuthenticationScheme;
         });
 
-        if (options.IsOidcConfigured)
+        if (options.RequiresLogin)
         {
-            authentication
+            var cookies = authentication
                 .AddCookie(cookie =>
                 {
                     cookie.ExpireTimeSpan = options.SessionLifetime;
                     cookie.SlidingExpiration = false;
                     cookie.Cookie.HttpOnly = true;
                     cookie.Cookie.SameSite = SameSiteMode.Lax;
+                    cookie.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
                     cookie.Cookie.Name = "printserver.session";
+                    cookie.LoginPath = LoginPath;
+                    cookie.Events.OnRedirectToLogin = context =>
+                    {
+                        var language = UiLanguage.FromPath(context.Request.Path.Value ?? "/");
+                        var target = UiLanguage.Link(language, LoginPath) + "?returnUrl=" + Uri.EscapeDataString(SafeReturnUrl(context.Request.Path + context.Request.QueryString));
+                        context.Response.Redirect(target);
+                        return Task.CompletedTask;
+                    };
                     cookie.Events.OnRedirectToAccessDenied = context =>
                     {
                         context.Response.StatusCode = StatusCodes.Status403Forbidden;
                         return Task.CompletedTask;
                     };
-                })
-                .AddOpenIdConnect(oidc => ConfigureOpenIdConnect(oidc, options));
+                });
+            if (options.IsOidcConfigured)
+            {
+                cookies.AddOpenIdConnect(oidc => ConfigureOpenIdConnect(oidc, options));
+            }
         }
         else
         {
@@ -87,11 +104,31 @@ public static class WebUiServiceCollectionExtensions
             return app;
         }
 
+        if (options.LocalLogin && app.Services.GetService<PrintServer.Queue.Accounts.LocalAccounts>() is null)
+        {
+            throw new InvalidOperationException("WebUi:LocalLogin needs the queue: set Watcher:Path.");
+        }
+
+        var network = app.Services.GetRequiredService<NetworkAccess>();
+        app.Use(async (context, next) =>
+        {
+            if (!network.IsAllowed(context.Connection.RemoteIpAddress))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+
+            await next(context).ConfigureAwait(false);
+        });
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseAntiforgery();
 
-        if (options.IsOidcConfigured)
+        if (options.LocalLogin)
+        {
+            LocalLoginEndpoints.Map(app, options);
+        }
+        else if (options.IsOidcConfigured)
         {
             app.MapGet(LoginPath, (string? returnUrl) => Results.Challenge(
                 new AuthenticationProperties { RedirectUri = SafeReturnUrl(returnUrl) },
