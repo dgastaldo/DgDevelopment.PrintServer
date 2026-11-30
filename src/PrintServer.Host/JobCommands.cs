@@ -81,7 +81,7 @@ internal static class JobCommands
         var counts = await services.Store.CountByStateAsync(ct).ConfigureAwait(false);
         var (printers, problem) = await ReadPrintersAsync(services, ct).ConfigureAwait(false);
 
-        if (options.Json)
+        if (options.WantsJson)
         {
             var document = new
             {
@@ -150,7 +150,7 @@ internal static class JobCommands
         options.Values.TryGetValue("search", out var search);
         var page = await services.Store.QueryAsync(new JobQuery(state, search), 0, limit, ct).ConfigureAwait(false);
 
-        if (options.Json)
+        if (options.WantsJson)
         {
             await output.WriteLineAsync(JsonSerializer.Serialize(new { total = page.Total, jobs = page.Items }, Json)).ConfigureAwait(false);
             return 0;
@@ -174,7 +174,7 @@ internal static class JobCommands
             return options.Positional.Count != 1 ? 2 : 1;
         }
 
-        if (options.Json)
+        if (options.WantsJson)
         {
             await output.WriteLineAsync(JsonSerializer.Serialize(resolved, Json)).ConfigureAwait(false);
             return 0;
@@ -264,14 +264,14 @@ internal static class JobCommands
         }
 
         var matches = new List<Job>();
-        for (var skip = 0; ; skip += MaxLimit)
+        var skip = 0;
+        var total = int.MaxValue;
+        while (skip < total)
         {
             var page = await store.QueryAsync(new JobQuery(), skip, MaxLimit, ct).ConfigureAwait(false);
             matches.AddRange(page.Items.Where(job => job.Id.ToString("N").StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
-            if (skip + MaxLimit >= page.Total || page.Items.Count == 0)
-            {
-                break;
-            }
+            total = page.Items.Count == 0 ? 0 : page.Total;
+            skip += MaxLimit;
         }
 
         if (matches.Count == 1)
@@ -306,7 +306,7 @@ internal static class JobCommands
         _ => "unknown",
     };
 
-    private sealed record Options(bool Json, Dictionary<string, string> Values, List<string> Positional, string? Error)
+    private sealed record Options(bool WantsJson, Dictionary<string, string> Values, List<string> Positional, string? Error)
     {
         private static readonly HashSet<string> WithValue = new(StringComparer.Ordinal) { "state", "search", "limit" };
 
