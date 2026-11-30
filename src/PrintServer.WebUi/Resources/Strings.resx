@@ -91,6 +91,14 @@
   <data name="Options.Defaults" xml:space="preserve"><value>Defaults</value></data>
   <data name="Options.CopiesCollated" xml:space="preserve"><value>{0} copies (collated)</value></data>
   <data name="Options.CopiesUncollated" xml:space="preserve"><value>{0} copies (uncollated)</value></data>
+  <data name="Login.Title" xml:space="preserve"><value>Sign in</value></data>
+  <data name="Login.Name" xml:space="preserve"><value>User name</value></data>
+  <data name="Login.Passphrase" xml:space="preserve"><value>Passphrase</value></data>
+  <data name="Login.Hint" xml:space="preserve"><value>The 24 characters, or the 24 words of the NATO alphabet (alfa, bravo, charlie, ...). Spaces, dashes and capitals do not matter.</value></data>
+  <data name="Login.Submit" xml:space="preserve"><value>Sign in</value></data>
+  <data name="Login.Failed" xml:space="preserve"><value>Wrong user name or passphrase.</value></data>
+  <data name="Login.Locked" xml:space="preserve"><value>Too many attempts. Try again in a few minutes.</value></data>
+  <data name="Login.Oidc" xml:space="preserve"><value>Sign in with DgDevelopment Identity</value></data>
   <data name="Options.Separator" xml:space="preserve"><value>, </value></data>
   <data name="Error.Denied" xml:space="preserve"><value>You do not have permission for this operation.</value></data>
   <data name="Error.QueueOff" xml:space="preserve"><value>The queue is not active: the watched folder (Watcher:Path) is missing.</value></data>

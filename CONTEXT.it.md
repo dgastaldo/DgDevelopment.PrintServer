@@ -105,7 +105,9 @@ Ogni voce è un ramo `feature/*` → `develop`:
 - [x] `central-folders` — cartelle della coda (`processing/`, `processed/`, …) una volta sola nella cartella osservata; `default-printer/` per la stampante predefinita; struttura fissa per stampante creata dal server
 - [x] `copies` — numero di copie dalle cartelle `1`, `2`… (fino a 99; create fino a 5)
 - [x] `collation` — da due copie in su, `N-collated` (in sequenza: 1-2-3, 1-2-3) e `N-uncollated` (raggruppate: 1-1, 2-2, 3-3), per CUPS, IPP e fronte/retro manuale
-- [ ] `cli`
+- [x] `local-users` — accesso con una passphrase di 24 caratteri tenuta dal server (anche come 24 parole NATO), utenti da riga di comando, blocco, `WebUi:LocalLogin`
+- [x] `network-access` — pagina raggiungibile solo dalla rete locale (reti del computer o `AllowedNetworks`), login obbligatorio, Continua da ogni computer consentito
+- [x] `cli` — `status`, `queue`, `job`, `retry`, `cancel`, `continue` e `user` dal binario del servizio (`sudo printserver …` con il `.deb`), `--json`
 
 ## Note per AI / LLM
 

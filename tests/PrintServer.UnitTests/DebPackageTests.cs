@@ -103,6 +103,7 @@ public sealed class DebPackageTests : IDisposable
         Assert.Contains("./opt/printserver/current/libe_sqlite3.so", listing, StringComparison.Ordinal);
         Assert.Contains("./lib/systemd/system/printserver.service", listing, StringComparison.Ordinal);
         Assert.Contains("./etc/printserver/appsettings.json", listing, StringComparison.Ordinal);
+        Assert.Matches(@"-rwxr-xr-x root/root\s+\d+ \S+ \S+ \./usr/bin/printserver", listing);
         Assert.Contains("/etc/printserver/appsettings.json", conffiles, StringComparison.Ordinal);
         Assert.StartsWith("drwxr-xr-x root/root", listing, StringComparison.Ordinal);
     }
@@ -129,6 +130,30 @@ public sealed class DebPackageTests : IDisposable
             Assert.Equal(0, code);
             Assert.Contains("DPKG_ROOT", await File.ReadAllTextAsync(path), StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task TheCommandLineRunsTheBinaryAsTheServiceUser()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists(DpkgDeb))
+        {
+            return;
+        }
+
+        await BuildAsync("1.8.0", "linux-x64");
+        var deb = Path.Combine(_directory, "out", "dgdev.printserver_1.8.0_amd64.deb");
+        var extracted = Path.Combine(_directory, "files");
+
+        await RunAsync("dpkg-deb", "-x", deb, extracted);
+
+        var path = Path.Combine(extracted, "usr", "bin", "printserver");
+        Assert.True(File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserExecute));
+        var (code, _) = await RunAsync("sh", "-n", path);
+        Assert.Equal(0, code);
+        var script = await File.ReadAllTextAsync(path);
+        Assert.Contains("/opt/printserver/current/PrintServer.Host", script, StringComparison.Ordinal);
+        Assert.Contains("runuser -u \"$SERVICE_USER\"", script, StringComparison.Ordinal);
+        Assert.Contains("sudo -u \"$SERVICE_USER\"", script, StringComparison.Ordinal);
     }
 
     [Theory]

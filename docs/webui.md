@@ -17,7 +17,7 @@ Le azioni sono **Riprova** (un lavoro fallito, in stallo o annullato torna in co
 
 ## Come si accede
 
-Ci sono due modi, secondo la configurazione.
+Ci sono tre modi, secondo la configurazione: una passphrase tenuta dal server, DgDevelopment.Identity, oppure nessuno dei due (sola lettura dalla macchina stessa). Passphrase e Identity possono essere attivi insieme.
 
 ### Con DgDevelopment.Identity (OIDC)
 
@@ -52,9 +52,37 @@ Basta uno dei tre per entrare nella pagina; ogni azione richiede il suo permesso
 
 I permessi si leggono dal claim `permissions` del token di accesso e restano quelli del momento dell'accesso: se li cambi, l'utente li vede al prossimo accesso (la sessione dura 8 ore). Il nome del claim e dei permessi si cambia con `PermissionClaim`, `ViewPermission`, `ManagePermission` e `AddPermission`.
 
-### Senza provider: solo lettura, solo da questa macchina
+### Con una passphrase locale
 
-Se `Authority` e `ClientId` mancano, la pagina è accessibile **solo da chi si collega dalla macchina stessa** (indirizzo 127.0.0.1 o ::1), senza accesso e senza azioni: si può vedere ma non cambiare niente, e la barra in alto lo dice. Chi arriva da un altro indirizzo riceve un errore 403.
+Senza servizi esterni il server tiene i suoi utenti. Si attiva con `WebUi:LocalLogin`:
+
+```json
+{
+  "WebUi": { "LocalLogin": true }
+}
+```
+
+Ogni utente ha una **passphrase di 24 caratteri**, generata a caso dal server con lettere e cifre non ambigue (niente `I`, `O`, `0`, `1`: circa 120 bit). Si può scrivere come i 24 caratteri, in maiuscolo o minuscolo e con o senza spazi e trattini, oppure come le **24 parole dell'alfabeto NATO** (`alfa bravo charlie …`, le cifre come `two` … `nine`): le due forme aprono la stessa porta. Il server la mostra **una volta sola**, alla creazione dell'utente, a gruppi e letta in parole NATO per poterla dettare; si conserva solo un hash con sale, quindi non si può recuperare, solo sostituire.
+
+Gli utenti si gestiscono da riga di comando, come utente del servizio, dove c'è il database della coda (serve `Watcher:Path`):
+
+```bash
+sudo printserver user create daniele --superadmin
+```
+
+`printserver` è il comando installato dal pacchetto `.deb`; per le altre installazioni vedi [riga di comando](cli.html).
+
+| Comando | Cosa fa |
+|---|---|
+| `user create <nome> [--superadmin \| --permissions view,manage,add,admin]` | Crea un utente e mostra la passphrase. Senza opzioni: vedere, gestire e aggiungere. `--superadmin` aggiunge `admin`. |
+| `user reset <nome>` | Nuova passphrase (la vecchia smette di funzionare e un eventuale blocco viene tolto). |
+| `user list`, `user disable <nome>`, `user enable <nome>`, `user delete <nome>` | Elenca, blocca, sblocca, elimina. |
+
+Dopo cinque passphrase sbagliate l'utente è bloccato per 15 minuti, e un indirizzo che sbaglia venti volte in dieci minuti è bloccato per il resto della finestra. La sessione dura 8 ore (`SessionLifetime`). Il cookie è `HttpOnly` e ha il flag `Secure` quando la pagina è raggiunta in HTTPS: in HTTP semplice la passphrase viaggia in chiaro, quindi per qualsiasi cosa diversa da una rete fidata usa il proxy con HTTPS (vedi sotto).
+
+### Senza accesso: solo lettura, solo da questa macchina
+
+Se non sono impostati né Identity (`Authority` e `ClientId`) né `LocalLogin`, la pagina è accessibile **solo da chi si collega dalla macchina stessa** (indirizzo 127.0.0.1 o ::1), senza accesso e senza azioni: si può vedere ma non cambiare niente, e la barra in alto lo dice. Chi arriva da un altro indirizzo riceve un errore 403.
 
 Non mettere un reverse proxy sulla stessa macchina davanti al server in questa modalità: le sue richieste arriverebbero da 127.0.0.1 e passerebbero come locali. Con un proxy configura il provider OIDC.
 
@@ -68,6 +96,9 @@ Non mettere un reverse proxy sulla stessa macchina davanti al server in questa m
 | `RequireHttpsMetadata` | `true` | Pretende HTTPS per leggere la configurazione del provider; mettilo a `false` solo per prove su HTTP. |
 | `PermissionClaim` | `permissions` | Nome del claim con i permessi nel token di accesso. |
 | `ViewPermission`, `ManagePermission`, `AddPermission` | `printserver.view`, `printserver.manage`, `printserver.add` | Nomi dei tre permessi. |
+| `LocalLogin` | `false` | Accesso con una passphrase tenuta dal server (vedi sopra). |
+| `AllowedNetworks` | nessuna | Reti che possono raggiungere la pagina, per esempio `["192.168.1.0/24"]`. Vuoto significa le reti del computer stesso (indirizzo e maschera delle sue interfacce) più la macchina stessa. |
+| `AdminPermission` | `printserver.admin` | Nome del permesso per gestire gli utenti. |
 | `SessionLifetime` | 8 ore | Durata della sessione dopo l'accesso. |
 | `RefreshInterval` | 3 secondi | Ogni quanto la pagina si aggiorna. |
 
@@ -78,6 +109,12 @@ Le aggiunte dalla pagina hanno un limite fisso di 25 MB per file (non configurab
 La pagina è disponibile in **inglese** (predefinita) e **italiano**, e la lingua sta nell'indirizzo: l'inglese non ha prefisso (`/`, `/jobs`, `/jobs/<id>`, `/add`), l'italiano ha `/it` davanti (`/it`, `/it/jobs`, …). Non c'è nessun cookie e la lingua del browser non conta: chi apre `/` vede l'inglese. I link **EN** e **IT** in alto a destra portano alla stessa pagina nell'altra lingua, e un indirizzo si può condividere così com'è. Un prefisso sconosciuto (`/fr/jobs`) dà 404.
 
 I testi stanno in `src/PrintServer.WebUi/Resources/Strings.resx` (inglese) e `Strings.it.resx` (italiano). Le chiavi sono in inglese (`State.Pending`, `Action.Retry`, …), così anche un testo non ancora tradotto resta comprensibile. Per aggiungere una lingua: un nuovo `Strings.<codice>.resx` con le stesse chiavi (un test verifica che le chiavi coincidano), il codice in `UiLanguage.Supported` e le rotte con quel prefisso nelle pagine (`@page "/<codice>/jobs"` e così via).
+
+## Da altri computer
+
+Il server ascolta dove dice `Urls`. Per rendere la pagina raggiungibile dai computer della rete locale ascolta su tutte le interfacce (`"Urls": "http://0.0.0.0:5000"`) e **attiva l'accesso con login**: senza, la pagina resta in sola lettura dalla macchina stessa e tutti gli altri ricevono un errore 403. Solo la macchina stessa e le reti del computer (o quelle di `AllowedNetworks`) ottengono una risposta, `/health` compreso; gli altri ricevono un errore 403 prima di qualsiasi accesso. Tieni il firewall come prima barriera e questa come seconda.
+
+Il pulsante **Continua** di un lavoro che aspetta il capovolgimento dei fogli funziona da ogni computer consentito per chi ha il permesso di gestione o di aggiunta.
 
 ## HTTPS e indirizzo
 
@@ -106,7 +143,7 @@ server {
         proxy_pass http://127.0.0.1:5000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
@@ -119,6 +156,7 @@ server {
 - **Intestazioni di inoltro:** nel servizio imposta `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` (con systemd: `sudo systemctl edit printserver` e, sotto `[Service]`, `Environment=ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`). Così il server vede lo schema `https` e l'indirizzo vero, e l'indirizzo di ritorno del provider (`https://printserver.example.com/signin-oidc`) e il flag `Secure` dei cookie sono corretti. È provato con un test.
 - **WebSocket:** la pagina è Blazor Server e parla con il server su una connessione WebSocket: servono `Upgrade`/`Connection`, `proxy_http_version 1.1` e un `proxy_read_timeout` lungo, altrimenti la pagina smette di aggiornarsi dopo un minuto.
 - **Chi può raggiungere il server:** con quell'impostazione il server si fida delle intestazioni `X-Forwarded-*` di chiunque gli parli. Tieni `Urls` su `127.0.0.1` (nginx sulla stessa macchina) o chiudi la porta con un firewall a tutti tranne nginx; non usare questa impostazione nella modalità sola lettura da `localhost` (vedi sopra) se la porta è raggiungibile da altri.
+- **L'indirizzo di chi chiama:** nginx passa l'indirizzo del computer che ha chiamato (`X-Forwarded-For $remote_addr`, che scarta qualsiasi valore mandato dal chiamante) e il server lo usa: il controllo delle reti (`AllowedNetworks`), il blocco dopo i tentativi sbagliati e il log vedono il vero chiamante, non `127.0.0.1`. Con `LocalLogin` e nginx sulla stessa macchina tieni `"Urls": "http://127.0.0.1:5000"`, non `0.0.0.0`: l'unico ingresso è allora nginx, che ascolta in rete sulla porta 443, e nessuno può raggiungere la porta 5000 direttamente con un'intestazione falsa. Il cookie di sessione ha il flag `Secure` perché il server vede `https`.
 - **Certificato da step CA:** si ottiene con `step ca certificate printserver.example.com printserver.crt printserver.key` (o con un provisioner ACME) e va rinnovato (`step ca renew`) ricaricando nginx dopo ogni rinnovo. L'orologio del server e la CA radice devono essere fidati dai browser dei client.
 - **Se nginx è su un'altra macchina:** metti `Urls` su un indirizzo raggiungibile (ad esempio `http://0.0.0.0:5000`) e limita la porta con un firewall al solo indirizzo di nginx.
 

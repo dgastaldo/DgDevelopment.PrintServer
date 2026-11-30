@@ -105,7 +105,9 @@ Each item is a `feature/*` branch → `develop`:
 - [x] `central-folders` — queue folders (`processing/`, `processed/`, …) once in the watched folder; `default-printer/` for the default printer; fixed per-printer folder structure created by the server
 - [x] `copies` — number of copies from the folders `1`, `2`… (up to 99; created up to 5)
 - [x] `collation` — from two copies up, `N-collated` (in sequence: 1-2-3, 1-2-3) and `N-uncollated` (grouped: 1-1, 2-2, 3-3), for CUPS, IPP and manual two-sided printing
-- [ ] `cli`
+- [x] `local-users` — sign-in with a server-kept 24-character passphrase (also as 24 NATO words), users from the command line, lockout, `WebUi:LocalLogin`
+- [x] `network-access` — the page reachable from the local network only (networks of the computer or `AllowedNetworks`), sign-in required, Continue from every allowed computer
+- [x] `cli` — `status`, `queue`, `job`, `retry`, `cancel`, `continue` and `user` from the service binary (`sudo printserver …` with the `.deb`), `--json`
 
 ## Notes for AI / LLM
 

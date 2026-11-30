@@ -17,7 +17,7 @@ The actions are **Retry** (a failed, stalled or cancelled job goes back to the q
 
 ## How to sign in
 
-There are two ways, depending on the configuration.
+There are three ways, depending on the configuration: a passphrase kept by the server, DgDevelopment.Identity, or neither (read-only from the machine itself). Passphrase and Identity can be active together.
 
 ### With DgDevelopment.Identity (OIDC)
 
@@ -52,9 +52,37 @@ Any one of the three is enough to enter the page; every action requires its own 
 
 Permissions are read from the `permissions` claim of the access token and stay what they were at sign-in: if you change them, the user sees them at the next sign-in (the session lasts 8 hours). The name of the claim and of the permissions is changed with `PermissionClaim`, `ViewPermission`, `ManagePermission` and `AddPermission`.
 
-### Without a provider: read-only, from this machine only
+### With a local passphrase
 
-If `Authority` and `ClientId` are missing, the page is reachable **only by whoever connects from the machine itself** (address 127.0.0.1 or ::1), with no sign-in and no actions: you can look but not change anything, and the bar at the top says so. Whoever arrives from another address gets a 403 error.
+Without any external service the server keeps its own users. Switch it on with `WebUi:LocalLogin`:
+
+```json
+{
+  "WebUi": { "LocalLogin": true }
+}
+```
+
+Every user has a **24-character passphrase**, generated at random by the server from letters and digits without confusing ones (no `I`, `O`, `0`, `1`: about 120 bits). It can be typed as the 24 characters, in any case and with or without spaces and dashes, or as the **24 words of the NATO alphabet** (`alfa bravo charlie …`, digits as `two` … `nine`): both open the same door. The server shows it **once**, when the user is created, written in groups and spelled in NATO words so that it can be dictated; only a salted hash is kept, so it cannot be recovered, only replaced.
+
+Users are managed from the command line, as the service user, where the queue database is (it needs `Watcher:Path`):
+
+```bash
+sudo printserver user create daniele --superadmin
+```
+
+`printserver` is the command installed by the `.deb` package; for the other installs see [command line](cli.html).
+
+| Command | What it does |
+|---|---|
+| `user create <name> [--superadmin \| --permissions view,manage,add,admin]` | Creates a user and shows the passphrase. Without options: view, manage and add. `--superadmin` adds `admin`. |
+| `user reset <name>` | New passphrase (the old one stops working and a lock is removed). |
+| `user list`, `user disable <name>`, `user enable <name>`, `user delete <name>` | List, block, unblock, remove. |
+
+After five wrong passphrases the user is locked for 15 minutes, and an address that fails twenty times in ten minutes is blocked for the rest of the window. The session lasts 8 hours (`SessionLifetime`). The cookie is `HttpOnly` and gets the `Secure` flag when the page is reached over HTTPS: over plain HTTP the passphrase travels in the clear, so use the proxy with HTTPS for anything but a trusted network (see below).
+
+### Without sign-in: read-only, from this machine only
+
+If neither Identity (`Authority` and `ClientId`) nor `LocalLogin` is set, the page is reachable **only by whoever connects from the machine itself** (address 127.0.0.1 or ::1), with no sign-in and no actions: you can look but not change anything, and the bar at the top says so. Whoever arrives from another address gets a 403 error.
 
 Do not put a reverse proxy on the same machine in front of the server in this mode: its requests would come from 127.0.0.1 and pass as local. With a proxy, configure the OIDC provider.
 
@@ -68,6 +96,9 @@ Do not put a reverse proxy on the same machine in front of the server in this mo
 | `RequireHttpsMetadata` | `true` | Requires HTTPS to read the provider's configuration; set it to `false` only for tests over HTTP. |
 | `PermissionClaim` | `permissions` | Name of the claim with the permissions in the access token. |
 | `ViewPermission`, `ManagePermission`, `AddPermission` | `printserver.view`, `printserver.manage`, `printserver.add` | Names of the three permissions. |
+| `LocalLogin` | `false` | Sign-in with a passphrase kept by the server (see above). |
+| `AllowedNetworks` | none | Networks that can reach the page, for example `["192.168.1.0/24"]`. Empty means the networks of the computer itself (address and mask of its interfaces) plus the machine itself. |
+| `AdminPermission` | `printserver.admin` | Name of the permission to manage users. |
 | `SessionLifetime` | 8 hours | How long the session lasts after sign-in. |
 | `RefreshInterval` | 3 seconds | How often the page refreshes. |
 
@@ -78,6 +109,12 @@ Files added from the page have a fixed limit of 25 MB each (not configurable); t
 The page is available in **English** (the default) and **Italian**, and the language lives in the address: English has no prefix (`/`, `/jobs`, `/jobs/<id>`, `/add`), Italian has `/it` in front (`/it`, `/it/jobs`, …). There is no cookie and the browser's language does not matter: whoever opens `/` sees English. The **EN** and **IT** links at the top right lead to the same page in the other language, and an address can be shared as it is. An unknown prefix (`/fr/jobs`) gives a 404.
 
 The texts live in `src/PrintServer.WebUi/Resources/Strings.resx` (English) and `Strings.it.resx` (Italian). The keys are in English (`State.Pending`, `Action.Retry`, …), so even a text that has not been translated yet stays understandable. To add a language: a new `Strings.<code>.resx` with the same keys (a test checks that the keys match), the code in `UiLanguage.Supported` and the routes with that prefix on the pages (`@page "/<code>/jobs"` and so on).
+
+## From other computers
+
+The server listens where `Urls` says. To make the page reachable from the computers of the local network, listen on every interface (`"Urls": "http://0.0.0.0:5000"`) and **turn the sign-in on**: without it the page stays read-only from the machine itself and everyone else gets a 403 error. Only the machine itself and the networks of the computer (or those in `AllowedNetworks`) get an answer at all, `/health` included; anyone else gets a 403 error before any sign-in. Keep the firewall as the first barrier and this as the second.
+
+The **Continue** button of a job waiting for the paper to be flipped works from every allowed computer for whoever has the manage or the add permission.
 
 ## HTTPS and address
 
@@ -106,7 +143,7 @@ server {
         proxy_pass http://127.0.0.1:5000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
@@ -119,6 +156,7 @@ server {
 - **Forwarding headers:** set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` for the service (with systemd: `sudo systemctl edit printserver` and, under `[Service]`, `Environment=ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`). This way the server sees the `https` scheme and the real address, so the provider's return address (`https://printserver.example.com/signin-oidc`) and the cookies' `Secure` flag are right. It is covered by a test.
 - **WebSocket:** the page is Blazor Server and talks to the server over a WebSocket connection: you need `Upgrade`/`Connection`, `proxy_http_version 1.1` and a long `proxy_read_timeout`, otherwise the page stops refreshing after a minute.
 - **Who can reach the server:** with that setting the server trusts the `X-Forwarded-*` headers of anyone who talks to it. Keep `Urls` on `127.0.0.1` (nginx on the same machine) or close the port with a firewall to everyone except nginx; do not use this setting in the read-only-from-`localhost` mode (see above) if the port can be reached by others.
+- **The address of the caller:** nginx passes the address of the computer that called (`X-Forwarded-For $remote_addr`, which discards any value the caller sent) and the server uses it: the networks check (`AllowedNetworks`), the lock after wrong attempts and the log all see the real caller, not `127.0.0.1`. With `LocalLogin` and nginx on the same machine keep `"Urls": "http://127.0.0.1:5000"`, not `0.0.0.0`: the only way in is then nginx, which listens on the network on port 443, and nobody can reach port 5000 directly with a forged header. The session cookie gets the `Secure` flag because the server sees `https`.
 - **Certificate from step CA:** obtained with `step ca certificate printserver.example.com printserver.crt printserver.key` (or an ACME provisioner) and renewed (`step ca renew`), reloading nginx after every renewal. The clients' browsers must trust the root CA.
 - **If nginx is on another machine:** put `Urls` on a reachable address (for example `http://0.0.0.0:5000`) and restrict the port with a firewall to nginx's address only.
 
