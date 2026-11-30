@@ -141,7 +141,7 @@ server {
         proxy_pass http://127.0.0.1:5000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
@@ -154,6 +154,7 @@ server {
 - **Intestazioni di inoltro:** nel servizio imposta `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` (con systemd: `sudo systemctl edit printserver` e, sotto `[Service]`, `Environment=ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`). Così il server vede lo schema `https` e l'indirizzo vero, e l'indirizzo di ritorno del provider (`https://printserver.example.com/signin-oidc`) e il flag `Secure` dei cookie sono corretti. È provato con un test.
 - **WebSocket:** la pagina è Blazor Server e parla con il server su una connessione WebSocket: servono `Upgrade`/`Connection`, `proxy_http_version 1.1` e un `proxy_read_timeout` lungo, altrimenti la pagina smette di aggiornarsi dopo un minuto.
 - **Chi può raggiungere il server:** con quell'impostazione il server si fida delle intestazioni `X-Forwarded-*` di chiunque gli parli. Tieni `Urls` su `127.0.0.1` (nginx sulla stessa macchina) o chiudi la porta con un firewall a tutti tranne nginx; non usare questa impostazione nella modalità sola lettura da `localhost` (vedi sopra) se la porta è raggiungibile da altri.
+- **L'indirizzo di chi chiama:** nginx passa l'indirizzo del computer che ha chiamato (`X-Forwarded-For $remote_addr`, che scarta qualsiasi valore mandato dal chiamante) e il server lo usa: il controllo delle reti (`AllowedNetworks`), il blocco dopo i tentativi sbagliati e il log vedono il vero chiamante, non `127.0.0.1`. Con `LocalLogin` e nginx sulla stessa macchina tieni `"Urls": "http://127.0.0.1:5000"`, non `0.0.0.0`: l'unico ingresso è allora nginx, che ascolta in rete sulla porta 443, e nessuno può raggiungere la porta 5000 direttamente con un'intestazione falsa. Il cookie di sessione ha il flag `Secure` perché il server vede `https`.
 - **Certificato da step CA:** si ottiene con `step ca certificate printserver.example.com printserver.crt printserver.key` (o con un provisioner ACME) e va rinnovato (`step ca renew`) ricaricando nginx dopo ogni rinnovo. L'orologio del server e la CA radice devono essere fidati dai browser dei client.
 - **Se nginx è su un'altra macchina:** metti `Urls` su un indirizzo raggiungibile (ad esempio `http://0.0.0.0:5000`) e limita la porta con un firewall al solo indirizzo di nginx.
 

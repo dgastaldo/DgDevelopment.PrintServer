@@ -34,7 +34,8 @@ public sealed partial class LocalLoginTests : IDisposable
         {
             app.Use((context, pipeline) =>
             {
-                context.Connection.RemoteIpAddress = address;
+                context.Connection.RemoteIpAddress ??= address;
+
                 return pipeline(context);
             });
             next(app);
@@ -286,6 +287,67 @@ public sealed partial class LocalLoginTests : IDisposable
         var (client, _) = Create("::ffff:192.168.50.9", ("WebUi:AllowedNetworks:0", "192.168.50.0/24"));
 
         Assert.Equal(HttpStatusCode.OK, (await GetAsync(client, "/login")).StatusCode);
+    }
+
+    private static async Task<HttpStatusCode> LoginPageThroughTheProxyAsync(HttpClient client, string? forwardedFor)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("http://localhost/login"));
+        request.Headers.Host = "printserver.example.test";
+        request.Headers.Add("X-Forwarded-Proto", "https");
+        if (forwardedFor is not null)
+        {
+            request.Headers.Add("X-Forwarded-For", forwardedFor);
+        }
+
+        using var response = await client.SendAsync(request);
+        return response.StatusCode;
+    }
+
+    [Fact]
+    public async Task BehindTheProxyTheNetworkIsCheckedOnTheAddressOfTheCaller()
+    {
+        var (client, _) = Create("127.0.0.1", ("ForwardedHeaders_Enabled", "true"), ("WebUi:AllowedNetworks:0", "192.168.50.0/24"));
+
+        Assert.Equal(HttpStatusCode.OK, await LoginPageThroughTheProxyAsync(client, "192.168.50.9"));
+        Assert.Equal(HttpStatusCode.Forbidden, await LoginPageThroughTheProxyAsync(client, "203.0.113.7"));
+    }
+
+    [Fact]
+    public async Task ACallerCannotHideBehindTheProxyByAddingItsOwnForwardedAddress()
+    {
+        var (client, _) = Create("127.0.0.1", ("ForwardedHeaders_Enabled", "true"), ("WebUi:AllowedNetworks:0", "192.168.50.0/24"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, await LoginPageThroughTheProxyAsync(client, "192.168.50.9, 203.0.113.7"));
+    }
+
+    [Fact]
+    public async Task BehindTheProxyTheSignInWorksAndTheCookieIsSecure()
+    {
+        var (client, accounts) = Create("127.0.0.1", ("ForwardedHeaders_Enabled", "true"), ("WebUi:AllowedNetworks:0", "192.168.50.0/24"));
+        var passphrase = await NewUserAsync(accounts, "daniele", UserPermissions.View);
+        using var page = new HttpRequestMessage(HttpMethod.Get, new Uri("http://localhost/login"));
+        page.Headers.Add("X-Forwarded-For", "192.168.50.9");
+        page.Headers.Add("X-Forwarded-Proto", "https");
+        using var shown = await client.SendAsync(page);
+        var token = HiddenField().Match(await shown.Content.ReadAsStringAsync());
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            [token.Groups["name"].Value] = System.Net.WebUtility.HtmlDecode(token.Groups["value"].Value),
+            ["returnUrl"] = "/",
+            ["name"] = "daniele",
+            ["passphrase"] = passphrase,
+        });
+        using var post = new HttpRequestMessage(HttpMethod.Post, new Uri("http://localhost/login")) { Content = form };
+        post.Headers.Add("X-Forwarded-For", "192.168.50.9");
+        post.Headers.Add("X-Forwarded-Proto", "https");
+
+        using var response = await client.SendAsync(post);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var cookie = string.Join(';', response.Headers.GetValues("Set-Cookie"));
+        Assert.Contains("printserver.session", cookie, StringComparison.Ordinal);
+        Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

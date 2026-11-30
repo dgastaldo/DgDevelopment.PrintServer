@@ -51,12 +51,12 @@ public static class NatoAlphabet
     {
         ArgumentNullException.ThrowIfNull(word);
 
-        return Reverse.TryGetValue(word.Trim().ToLowerInvariant(), out character);
+        return Reverse.TryGetValue(word.Trim(), out character);
     }
 
     private static Dictionary<string, char> BuildReverse()
     {
-        var reverse = Words.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal);
+        var reverse = Words.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.OrdinalIgnoreCase);
         reverse["alpha"] = 'A';
         reverse["juliet"] = 'J';
         reverse["x-ray"] = 'X';

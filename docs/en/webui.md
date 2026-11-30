@@ -141,7 +141,7 @@ server {
         proxy_pass http://127.0.0.1:5000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
@@ -154,6 +154,7 @@ server {
 - **Forwarding headers:** set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` for the service (with systemd: `sudo systemctl edit printserver` and, under `[Service]`, `Environment=ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`). This way the server sees the `https` scheme and the real address, so the provider's return address (`https://printserver.example.com/signin-oidc`) and the cookies' `Secure` flag are right. It is covered by a test.
 - **WebSocket:** the page is Blazor Server and talks to the server over a WebSocket connection: you need `Upgrade`/`Connection`, `proxy_http_version 1.1` and a long `proxy_read_timeout`, otherwise the page stops refreshing after a minute.
 - **Who can reach the server:** with that setting the server trusts the `X-Forwarded-*` headers of anyone who talks to it. Keep `Urls` on `127.0.0.1` (nginx on the same machine) or close the port with a firewall to everyone except nginx; do not use this setting in the read-only-from-`localhost` mode (see above) if the port can be reached by others.
+- **The address of the caller:** nginx passes the address of the computer that called (`X-Forwarded-For $remote_addr`, which discards any value the caller sent) and the server uses it: the networks check (`AllowedNetworks`), the lock after wrong attempts and the log all see the real caller, not `127.0.0.1`. With `LocalLogin` and nginx on the same machine keep `"Urls": "http://127.0.0.1:5000"`, not `0.0.0.0`: the only way in is then nginx, which listens on the network on port 443, and nobody can reach port 5000 directly with a forged header. The session cookie gets the `Secure` flag because the server sees `https`.
 - **Certificate from step CA:** obtained with `step ca certificate printserver.example.com printserver.crt printserver.key` (or an ACME provisioner) and renewed (`step ca renew`), reloading nginx after every renewal. The clients' browsers must trust the root CA.
 - **If nginx is on another machine:** put `Urls` on a reachable address (for example `http://0.0.0.0:5000`) and restrict the port with a firewall to nginx's address only.
 
