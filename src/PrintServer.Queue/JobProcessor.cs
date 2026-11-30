@@ -1,6 +1,5 @@
 using System.Net.Http;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using PrintServer.Core.Printing;
 using PrintServer.Core.Queue;
 
@@ -13,10 +12,8 @@ public sealed partial class JobProcessor
     private readonly IJobFiles _files;
     private readonly JobFileMover _mover;
     private readonly StallEvaluator _stalls;
-    private readonly IDocumentConverter _converter;
+    private readonly JobDocumentPreparer _preparer;
     private readonly RetryPolicy _retries;
-    private readonly IDuplexSplitter _splitter;
-    private readonly ManualDuplexOptions _manualDuplex;
     private readonly ILogger<JobProcessor> _logger;
 
     public JobProcessor(
@@ -24,20 +21,16 @@ public sealed partial class JobProcessor
         IJobStore store,
         IJobFiles files,
         StallEvaluator stalls,
-        IDocumentConverter converter,
+        JobDocumentPreparer preparer,
         RetryPolicy retries,
-        IDuplexSplitter splitter,
-        IOptions<ManualDuplexOptions> manualDuplex,
         ILogger<JobProcessor> logger)
     {
         ArgumentNullException.ThrowIfNull(backend);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(stalls);
-        ArgumentNullException.ThrowIfNull(converter);
+        ArgumentNullException.ThrowIfNull(preparer);
         ArgumentNullException.ThrowIfNull(retries);
-        ArgumentNullException.ThrowIfNull(splitter);
-        ArgumentNullException.ThrowIfNull(manualDuplex);
         ArgumentNullException.ThrowIfNull(logger);
 
         _backend = backend;
@@ -45,10 +38,8 @@ public sealed partial class JobProcessor
         _files = files;
         _mover = new JobFileMover(files, store);
         _stalls = stalls;
-        _converter = converter;
+        _preparer = preparer;
         _retries = retries;
-        _splitter = splitter;
-        _manualDuplex = manualDuplex.Value;
         _logger = logger;
     }
 
@@ -76,29 +67,7 @@ public sealed partial class JobProcessor
 
     private async Task ConvertAsync(Job job, CancellationToken ct)
     {
-        if (!_files.Exists(job.DocumentPath))
-        {
-            await FailAsync(job, "The file of the job is missing.", ct).ConfigureAwait(false);
-            return;
-        }
-
-        if (!_converter.CanConvert(job.SourceFormat))
-        {
-            await FailAsync(job, $"Files of type '{job.SourceFormat}' cannot be converted to a printable format.", ct).ConfigureAwait(false);
-            return;
-        }
-
-        ConversionResult result;
-        try
-        {
-            result = await _converter
-                .ConvertToPdfAsync(job.DocumentPath, job.SourceFormat, JobPaths.ConvertedFile(job.DocumentPath), ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException)
-        {
-            result = ConversionResult.Failure($"The conversion failed: {ex.Message}");
-        }
+        var result = await _preparer.ConvertAsync(job, ct).ConfigureAwait(false);
 
         if (!result.Succeeded)
         {
@@ -174,7 +143,7 @@ public sealed partial class JobProcessor
         }
 
         var plan = new SendPlan(JobPaths.PrintFile(job), job.Options.Duplex, job.Options.Copies);
-        if (job.DuplexPhase != ManualDuplexPhase.None || _manualDuplex.AppliesTo(printer, job.Options.Duplex))
+        if (_preparer.UsesManualDuplex(job, printer))
         {
             var manual = await PrepareManualAsync(job, ct).ConfigureAwait(false);
             if (manual is null)
@@ -227,49 +196,20 @@ public sealed partial class JobProcessor
 
     private async Task<SendPlan?> PrepareManualAsync(Job job, CancellationToken ct)
     {
-        if (job.DuplexPhase == ManualDuplexPhase.Back)
+        var step = await _preparer.PrepareManualAsync(job, ct).ConfigureAwait(false);
+        if (step.Error is not null)
         {
-            var back = JobPaths.BackFile(job);
-            if (_files.Exists(back))
-            {
-                return new SendPlan(back, DuplexMode.Default, 1);
-            }
-
-            await FailAsync(job, "The file with the back pages is missing.", ct).ConfigureAwait(false);
+            await FailAsync(job, step.Error, ct).ConfigureAwait(false);
             return null;
         }
 
-        var source = JobPaths.PrintFile(job);
-        var front = JobPaths.FrontFile(job);
-        if (job.DuplexPhase == ManualDuplexPhase.Front && _files.Exists(front) && _files.Exists(JobPaths.BackFile(job)))
+        if (step.StartsFront)
         {
-            return new SendPlan(front, DuplexMode.Default, 1);
+            await _store.SetDuplexPhaseAsync(job.Id, ManualDuplexPhase.Front, ct).ConfigureAwait(false);
+            LogManualDuplex(job.Id, job.FileName);
         }
 
-        if (!string.Equals(job.DocumentFormat, DocumentFormats.Pdf, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(job.SourceFormat, DocumentFormats.Pdf, StringComparison.OrdinalIgnoreCase))
-        {
-            await FailAsync(job, "Manual two-sided printing needs a PDF: this printer has no two-sided printing.", ct).ConfigureAwait(false);
-            return null;
-        }
-
-        var split = await Task.Run(
-            () => _splitter.Split(source, front, JobPaths.BackFile(job), job.Options.Duplex, _manualDuplex.ToSplitSettings(job.Options)),
-            ct).ConfigureAwait(false);
-        if (!split.Succeeded)
-        {
-            await FailAsync(job, split.Error ?? "The PDF could not be split for two-sided printing.", ct).ConfigureAwait(false);
-            return null;
-        }
-
-        if (split.PageCount < 2)
-        {
-            return new SendPlan(source, DuplexMode.Default, job.Options.Copies);
-        }
-
-        await _store.SetDuplexPhaseAsync(job.Id, ManualDuplexPhase.Front, ct).ConfigureAwait(false);
-        LogManualDuplex(job.Id, job.FileName, split.PageCount);
-        return new SendPlan(front, DuplexMode.Default, 1);
+        return new SendPlan(step.File!, DuplexMode.Default, step.Copies);
     }
 
     private sealed record SendPlan(string File, DuplexMode Duplex, int Copies);
@@ -355,8 +295,8 @@ public sealed partial class JobProcessor
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} ('{FileName}') converted to PDF.")]
     private partial void LogConverted(Guid jobId, string fileName);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} ('{FileName}') has {Pages} pages: printing manual two-sided, front pages first.")]
-    private partial void LogManualDuplex(Guid jobId, string fileName, int pages);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} ('{FileName}'): printing manual two-sided, front pages first.")]
+    private partial void LogManualDuplex(Guid jobId, string fileName);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} ('{FileName}') printed the front pages: waiting for the paper to be flipped.")]
     private partial void LogAwaitingFlip(Guid jobId, string fileName);

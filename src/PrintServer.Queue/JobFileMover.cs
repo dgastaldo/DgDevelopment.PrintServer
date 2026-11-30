@@ -30,12 +30,9 @@ internal sealed class JobFileMover(IJobFiles files, IJobStore store)
 
     private void DeleteConvertedFile(Job job)
     {
-        foreach (var half in new[] { JobPaths.FrontFile(job), JobPaths.BackFile(job) })
+        foreach (var half in new[] { JobPaths.FrontFile(job), JobPaths.BackFile(job) }.Where(files.Exists))
         {
-            if (files.Exists(half))
-            {
-                files.Delete(half);
-            }
+            files.Delete(half);
         }
 
         var converted = JobPaths.ConvertedFile(job.DocumentPath);
