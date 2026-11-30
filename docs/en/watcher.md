@@ -56,7 +56,7 @@ inbox/
 
 The queue's folders exist only once, in the watched folder: never inside a printer's or a mode's folder. A file placed directly in the watched folder still goes to the default printer (the old layout keeps working). The subfolder name is untrusted data: the watcher does not check that the printer exists, the worker will.
 
-The folders of `default-printer` and of every printer the backend lists (except the default one, which uses `default-printer`) are created by the server at startup and checked every minute, so the layout is always the same. A printer cannot be named like `default-printer`, like a queue folder or like a mode folder.
+The folders of `default-printer` and of every printer the backend lists, the default one included (it has its own folder by name as well as `default-printer`), are created by the server at startup and checked every minute, so the layout is always the same. A printer cannot be named like `default-printer`, like a queue folder or like a mode folder.
 
 **Orientation, duplex and copies.** Inside a printer's folder, subfolders with a reserved name set how the files they contain are printed:
 
