@@ -15,6 +15,7 @@
 #   /opt/printserver/current/        the published files
 #   /lib/systemd/system/             printserver.service
 #   /etc/printserver/appsettings.json   the example configuration (a conffile: edits survive upgrades)
+#   /usr/bin/printserver             the command line, run as the service user
 set -euo pipefail
 
 if [[ $# -ne 4 ]]; then
@@ -48,10 +49,11 @@ ROOT="$(mktemp -d)"
 trap 'rm -rf "${ROOT}"' EXIT
 chmod 0755 "${ROOT}"
 
-install -d -m 0755 "${ROOT}/opt/printserver/current" "${ROOT}/lib/systemd/system" "${ROOT}/etc/printserver" "${ROOT}/DEBIAN"
+install -d -m 0755 "${ROOT}/opt/printserver/current" "${ROOT}/lib/systemd/system" "${ROOT}/etc/printserver" "${ROOT}/usr/bin" "${ROOT}/DEBIAN"
 cp -a "${PUBLISH_DIR}/." "${ROOT}/opt/printserver/current/"
 install -m 0644 "${SERVICE_DIR}/printserver.service" "${ROOT}/lib/systemd/system/printserver.service"
 install -m 0644 "${SERVICE_DIR}/appsettings.example.json" "${ROOT}/etc/printserver/appsettings.json"
+install -m 0755 "${HERE}/printserver" "${ROOT}/usr/bin/printserver"
 echo "/etc/printserver/appsettings.json" > "${ROOT}/DEBIAN/conffiles"
 
 for script in postinst prerm postrm; do

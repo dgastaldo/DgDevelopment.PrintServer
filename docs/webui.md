@@ -67,8 +67,10 @@ Ogni utente ha una **passphrase di 24 caratteri**, generata a caso dal server co
 Gli utenti si gestiscono da riga di comando, come utente del servizio, dove c'è il database della coda (serve `Watcher:Path`):
 
 ```bash
-sudo -u printserver env HOME=/var/lib/printserver /opt/printserver/current/PrintServer.Host user create daniele --superadmin
+sudo printserver user create daniele --superadmin
 ```
+
+`printserver` è il comando installato dal pacchetto `.deb`; per le altre installazioni vedi [riga di comando](cli.html).
 
 | Comando | Cosa fa |
 |---|---|

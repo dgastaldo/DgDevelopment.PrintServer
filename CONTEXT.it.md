@@ -107,7 +107,7 @@ Ogni voce è un ramo `feature/*` → `develop`:
 - [x] `collation` — da due copie in su, `N-collated` (in sequenza: 1-2-3, 1-2-3) e `N-uncollated` (raggruppate: 1-1, 2-2, 3-3), per CUPS, IPP e fronte/retro manuale
 - [x] `local-users` — accesso con una passphrase di 24 caratteri tenuta dal server (anche come 24 parole NATO), utenti da riga di comando, blocco, `WebUi:LocalLogin`
 - [x] `network-access` — pagina raggiungibile solo dalla rete locale (reti del computer o `AllowedNetworks`), login obbligatorio, Continua da ogni computer consentito
-- [ ] `cli`
+- [x] `cli` — `status`, `queue`, `job`, `retry`, `cancel`, `continue` e `user` dal binario del servizio (`sudo printserver …` con il `.deb`), `--json`
 
 ## Note per AI / LLM
 
