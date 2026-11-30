@@ -17,7 +17,7 @@ public sealed class FakePrinterBackend(IOptions<FakePrinterOptions> options, Tim
     {
         ct.ThrowIfCancellationRequested();
         IReadOnlyList<PrinterInfo> printers = PrinterNames()
-            .Select((name, index) => new PrinterInfo(name, index == 0, PrinterAvailability.Ready))
+            .Select((name, index) => new PrinterInfo(name, index == 0, PrinterAvailability.Ready, _options.Issues.TryGetValue(name, out var issues) ? issues : PrinterIssues.None, _options.NoDuplexPrinters.Contains(name) ? DuplexSupport.NotSupported : DuplexSupport.Unknown))
             .ToList();
         return Task.FromResult(printers);
     }
@@ -69,6 +69,15 @@ public sealed class FakePrinterBackend(IOptions<FakePrinterOptions> options, Tim
         }
 
         return Task.FromResult(job.Failure is null ? JobStatus.Completed : JobStatus.Error);
+    }
+
+    public Task<bool> CancelJobAsync(string backendJobId, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backendJobId);
+        ct.ThrowIfCancellationRequested();
+
+        _jobs.TryRemove(backendJobId, out _);
+        return Task.FromResult(true);
     }
 
     private IList<string> PrinterNames() => _options.Printers.Count > 0 ? _options.Printers : [DefaultPrinterName];
