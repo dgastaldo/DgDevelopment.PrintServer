@@ -129,7 +129,11 @@ public sealed class CupsBackend(IProcessRunner runner, IOptions<CupsOptions> opt
             _ => null,
         };
 
-        var collate = request.Copies > 1 ? (request.Collate ? "collate=true" : "collate=false") : null;
+        string? collate = null;
+        if (request.Copies > 1)
+        {
+            collate = request.Collate ? "collate=true" : "collate=false";
+        }
 
         foreach (var option in new[] { orientation, sides, collate }.OfType<string>())
         {

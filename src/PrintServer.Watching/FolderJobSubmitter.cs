@@ -126,8 +126,7 @@ public sealed class FolderJobSubmitter : IJobSubmitter
 
     private string Destination(string? printerName, PrintOptions options)
     {
-        var parts = new List<string> { _root };
-        parts.Add(printerName ?? QueueFolders.DefaultPrinter);
+        List<string> parts = [_root, printerName ?? QueueFolders.DefaultPrinter];
 
         if (PrintOptionFolders.FolderFor(options.Duplex) is { } duplex)
         {
