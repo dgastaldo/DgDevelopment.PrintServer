@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.10.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.9.0...server-v1.10.0) (2026-11-30)
+
+
+### Features
+
+* HTTPS with nginx and step-ca on any Linux with systemd and on macOS ([#124](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/124)) ([38149a3](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/38149a30817d900d63ace872f6a695e721391dc0))
+* local users with a passphrase, and access from the local network ([570a86d](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/570a86de585f8adf37925d35e6626befdd455f6a))
+* set up nginx and an HTTPS certificate from step-ca with the .deb ([#122](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/122)) ([3ff0029](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/3ff002919d11375a0eec4975a0aff4445a42036b))
+
+
+### Bug Fixes
+
+* create the folders of every printer, the default one included ([2a54837](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/2a54837d475cc330ca3be93a653245d74d75948d))
+
 ## [1.9.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.8.1...server-v1.9.0) (2026-11-30)
 
 
