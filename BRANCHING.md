@@ -59,6 +59,8 @@ feature/*  fix/*
 `develop → personal → docs → integration → main`, sempre tramite PR (merge, non squash, per mantenere i rami allineati).
 
 - `develop → personal`: PR aperta e unita a mano, con merge commit (`gh pr create --base personal --head develop`). `05-promote.yml` non scatta sui merge in `develop`.
+- Nelle PR di promozione `develop` è il ramo di origine. Dopo ogni promozione `personal` contiene un merge commit che `develop` non ha (le feature entrano in `develop` con squash, le promozioni con merge commit), quindi GitHub mostra «out-of-date» e il pulsante **Update branch**. Non serve e **non va premuto**: le regole dei rami di promozione non chiedono né controlli né un ramo aggiornato, il merge commit funziona lo stesso, e il pulsante tenterebbe di scrivere su `develop`, dove il ruleset lo rifiuta («Changes must be made through a pull request»). Il pulsante compare perché nel repository è attiva l'opzione «Always suggest updating pull request branches» (Settings → General → Pull Requests): si può disattivare.
+- Un ramo di riconciliazione (`git merge -s ours origin/personal` su un ramo che parte da `develop`, con la PR verso `personal`) serve solo se la PR di promozione ha conflitti veri (`mergeable_state: dirty`).
 - Dal merge in `personal` in poi `05-promote.yml` crea il tag di deploy e apre in automatico la PR verso il ramo successivo (riusa quella già aperta); ogni salto resta un'approvazione umana.
 - Ogni ambiente ha la sua release GitHub, con la versione che release-please tiene in `.release-please-manifest.json` al commit promosso:
 
