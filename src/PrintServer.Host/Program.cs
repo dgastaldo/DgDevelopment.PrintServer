@@ -5,9 +5,9 @@ using PrintServer.Queue;
 using PrintServer.Watching;
 using PrintServer.WebUi;
 
-if (args.Length > 0 && string.Equals(args[0], "user", StringComparison.OrdinalIgnoreCase))
+if (args.Length > 0 && CommandHost.Handles(args[0]))
 {
-    return await UserCommandHost.RunAsync(args[1..]).ConfigureAwait(false);
+    return await CommandHost.RunAsync(args).ConfigureAwait(false);
 }
 
 var builder = WebApplication.CreateBuilder(args);

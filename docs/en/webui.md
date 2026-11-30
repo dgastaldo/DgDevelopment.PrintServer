@@ -67,8 +67,10 @@ Every user has a **24-character passphrase**, generated at random by the server 
 Users are managed from the command line, as the service user, where the queue database is (it needs `Watcher:Path`):
 
 ```bash
-sudo -u printserver env HOME=/var/lib/printserver /opt/printserver/current/PrintServer.Host user create daniele --superadmin
+sudo printserver user create daniele --superadmin
 ```
+
+`printserver` is the command installed by the `.deb` package; for the other installs see [command line](cli.html).
 
 | Command | What it does |
 |---|---|
