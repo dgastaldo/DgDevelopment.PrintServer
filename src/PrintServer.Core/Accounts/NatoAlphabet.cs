@@ -44,7 +44,18 @@ public static class NatoAlphabet
     {
         ArgumentNullException.ThrowIfNull(characters);
 
-        return string.Join(' ', characters.Select(character => Words.TryGetValue(char.ToUpperInvariant(character), out var word) ? word : throw new ArgumentException($"'{character}' has no word.", nameof(characters))));
+        var words = new List<string>(characters.Length);
+        foreach (var character in characters)
+        {
+            if (!Words.TryGetValue(char.ToUpperInvariant(character), out var word))
+            {
+                throw new ArgumentException($"'{character}' has no word.", nameof(characters));
+            }
+
+            words.Add(word);
+        }
+
+        return string.Join(' ', words);
     }
 
     public static bool TryRead(string word, out char character)

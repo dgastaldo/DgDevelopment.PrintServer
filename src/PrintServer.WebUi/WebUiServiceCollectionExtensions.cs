@@ -51,9 +51,7 @@ public static class WebUiServiceCollectionExtensions
         var authentication = services.AddAuthentication(scheme =>
         {
             scheme.DefaultScheme = options.RequiresLogin ? CookieAuthenticationDefaults.AuthenticationScheme : LoopbackAuthenticationHandler.SchemeName;
-            scheme.DefaultChallengeScheme = !options.RequiresLogin
-                ? LoopbackAuthenticationHandler.SchemeName
-                : options.LocalLogin ? CookieAuthenticationDefaults.AuthenticationScheme : OpenIdConnectDefaults.AuthenticationScheme;
+            scheme.DefaultChallengeScheme = ChallengeScheme(options);
         });
 
         if (options.RequiresLogin)
@@ -143,6 +141,16 @@ public static class WebUiServiceCollectionExtensions
             .AddInteractiveServerRenderMode()
             .RequireAuthorization(WebUiPermissions.AccessPolicy);
         return app;
+    }
+
+    private static string ChallengeScheme(WebUiOptions options)
+    {
+        if (!options.RequiresLogin)
+        {
+            return LoopbackAuthenticationHandler.SchemeName;
+        }
+
+        return options.LocalLogin ? CookieAuthenticationDefaults.AuthenticationScheme : OpenIdConnectDefaults.AuthenticationScheme;
     }
 
     internal static string SafeReturnUrl(string? returnUrl) =>

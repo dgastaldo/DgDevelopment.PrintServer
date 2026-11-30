@@ -64,24 +64,11 @@ public sealed class NetworkAccess
 
     public static IReadOnlyList<IPNetwork> LocalNetworks()
     {
-        var networks = new List<IPNetwork>();
-        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
-        {
-            if (adapter.OperationalStatus != OperationalStatus.Up || adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback)
-            {
-                continue;
-            }
-
-            foreach (var unicast in adapter.GetIPProperties().UnicastAddresses)
-            {
-                if (unicast.Address.AddressFamily is AddressFamily.InterNetwork or AddressFamily.InterNetworkV6)
-                {
-                    networks.Add(Subnet(unicast.Address, unicast.PrefixLength));
-                }
-            }
-        }
-
-        return networks;
+        return [.. NetworkInterface.GetAllNetworkInterfaces()
+            .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up && adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses)
+            .Where(unicast => unicast.Address.AddressFamily is AddressFamily.InterNetwork or AddressFamily.InterNetworkV6)
+            .Select(unicast => Subnet(unicast.Address, unicast.PrefixLength))];
     }
 
     public static IPNetwork Subnet(IPAddress address, int prefixLength)

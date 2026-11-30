@@ -82,24 +82,32 @@ public sealed class LocalAccounts(IUserStore store, TimeProvider time)
             return new SignInResult(SignInOutcome.LockedOut, null);
         }
 
-        var verdict = passphrase is null
-            ? PasswordVerificationResult.Failed
-            : Hasher.VerifyHashedPassword(HasherUser, user.PasswordHash, passphrase);
-        if (verdict == PasswordVerificationResult.Failed)
+        if (passphrase is null)
         {
-            var attempts = user.FailedAttempts + 1;
-            var locked = attempts >= MaxFailures;
-            await store.RecordFailureAsync(user.Id, locked ? 0 : attempts, locked ? now + LockDuration : null, ct).ConfigureAwait(false);
-            return new SignInResult(locked ? SignInOutcome.LockedOut : SignInOutcome.Failed, null);
+            return await FailAsync(user, now, ct).ConfigureAwait(false);
         }
 
-        if (verdict == PasswordVerificationResult.SuccessRehashNeeded && passphrase is not null)
+        var verdict = Hasher.VerifyHashedPassword(HasherUser, user.PasswordHash, passphrase);
+        if (verdict == PasswordVerificationResult.Failed)
+        {
+            return await FailAsync(user, now, ct).ConfigureAwait(false);
+        }
+
+        if (verdict == PasswordVerificationResult.SuccessRehashNeeded)
         {
             await store.SetPasswordHashAsync(user.Id, Hash(passphrase), ct).ConfigureAwait(false);
         }
 
         await store.RecordSuccessAsync(user.Id, now, ct).ConfigureAwait(false);
         return new SignInResult(SignInOutcome.Succeeded, user);
+    }
+
+    private async Task<SignInResult> FailAsync(LocalUser user, DateTimeOffset now, CancellationToken ct)
+    {
+        var attempts = user.FailedAttempts + 1;
+        var locked = attempts >= MaxFailures;
+        await store.RecordFailureAsync(user.Id, locked ? 0 : attempts, locked ? now + LockDuration : null, ct).ConfigureAwait(false);
+        return new SignInResult(locked ? SignInOutcome.LockedOut : SignInOutcome.Failed, null);
     }
 
     private static readonly string DummyHash = Hasher.HashPassword(HasherUser, Passphrase.Generate());

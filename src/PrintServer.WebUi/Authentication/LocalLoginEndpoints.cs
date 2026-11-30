@@ -107,7 +107,7 @@ internal static class LocalLoginEndpoints
 
     private static string Page(string language, WebUiOptions options, string returnUrl, string? error, AntiforgeryTokenSet tokens)
     {
-        string Encode(string value) => WebUtility.HtmlEncode(value);
+        static string Encode(string value) => WebUtility.HtmlEncode(value);
         var message = error switch
         {
             "failed" => Text(language, "Login.Failed"),

@@ -70,15 +70,17 @@ internal static class UserCommand
     private static async Task<int> CreateAsync(LocalAccounts accounts, string name, string[] options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         var permissions = UserPermissions.View | UserPermissions.Manage | UserPermissions.Add;
-        for (var index = 0; index < options.Length; index++)
+        var remaining = new Queue<string>(options);
+        while (remaining.Count > 0)
         {
-            if (string.Equals(options[index], "--superadmin", StringComparison.Ordinal))
+            var option = remaining.Dequeue();
+            if (string.Equals(option, "--superadmin", StringComparison.Ordinal))
             {
                 permissions = UserPermissions.View | UserPermissions.Manage | UserPermissions.Add | UserPermissions.Admin;
             }
-            else if (string.Equals(options[index], "--permissions", StringComparison.Ordinal) && index + 1 < options.Length)
+            else if (string.Equals(option, "--permissions", StringComparison.Ordinal) && remaining.Count > 0)
             {
-                if (!UserPermissionNames.TryParse(options[++index], out permissions))
+                if (!UserPermissionNames.TryParse(remaining.Dequeue(), out permissions))
                 {
                     await error.WriteLineAsync("The permissions must be a list of view, manage, add, admin.").ConfigureAwait(false);
                     return 2;
