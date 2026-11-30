@@ -106,6 +106,12 @@ public sealed partial class JobRecovery
         switch (status)
         {
             case JobStatus.Completed:
+                if (job.DuplexPhase == ManualDuplexPhase.Front)
+                {
+                    await _store.AwaitFlipAsync(job.Id, ct).ConfigureAwait(false);
+                    break;
+                }
+
                 await _store.CompleteAsync(job.Id, ct).ConfigureAwait(false);
                 await _mover.MoveDocumentAsync(job, QueueFolders.Completed, ct).ConfigureAwait(false);
                 break;

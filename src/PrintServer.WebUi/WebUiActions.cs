@@ -30,6 +30,17 @@ public sealed class WebUiActions(
         return admin is null ? QueueActionResult.Failure(QueueOff) : await admin.RetryAsync(id, ct).ConfigureAwait(false);
     }
 
+    public async Task<QueueActionResult> ContinueAsync(Guid id, CancellationToken ct)
+    {
+        if (!await IsAllowedAsync(WebUiPermissions.FlipPolicy).ConfigureAwait(false))
+        {
+            return QueueActionResult.Failure(Denied);
+        }
+
+        var admin = services.GetService<JobAdministrator>();
+        return admin is null ? QueueActionResult.Failure(QueueOff) : await admin.ContinueAsync(id, ct).ConfigureAwait(false);
+    }
+
     public async Task<QueueActionResult> CancelAsync(Guid id, CancellationToken ct)
     {
         if (!await IsAllowedAsync(WebUiPermissions.ManagePolicy).ConfigureAwait(false))

@@ -48,13 +48,47 @@ At startup the database is created or upgraded with migrations and switched to W
 | `completed` | Printed. |
 | `failed` | Not printable or replaced: the reason is saved with the job. |
 | `stalled` | Stuck for too long without the printer reporting problems. |
-| `cancelled` | Cancelled by the user while pending, converting or printing. |
+| `awaiting-flip` | Manual two-sided printing: the front pages are printed, the job waits for the paper to be flipped. |
+| `cancelled` | Cancelled by the user while pending, converting, printing or waiting for the flip. |
 
-Each job also keeps its printer, document format, hash, size, the file's creation date and the print options (orientation, duplex, copies). Orientation and duplex come from the `landscape`, `two-sided-long-edge` and similar folders (see [watched folder](watcher.html)); the copies are always one.
+Each job also keeps its printer, document format, hash, size, the file's creation date and the print options (orientation, duplex, copies, collation). All of them come from the `landscape`, `two-sided-long-edge`, `2-collated` and similar folders (see [watched folder](watcher.html)); without such folders there is one copy.
+
+## Manual two-sided printing
+
+A printer without duplex unit (for example a Brother DCP-1610W) ignores `two-sided-long-edge` and `two-sided-short-edge`: it would print one side only. The backend tells the server whether the printer has two-sided printing (CUPS from the printer's options, IPP from `sides-supported`; the Windows spooler never has it). When the printer says it has none, the server prints the job in two steps:
+
+1. It splits the PDF into the odd pages (the fronts) and the even pages (the backs, in the right order for the stack) and prints the fronts. The job goes to `awaiting-flip`.
+2. You turn the stack of sheets over and put it back in the input tray, then press **Continue** in the [web page](webui.html). The server prints the backs and the job is `completed`.
+
+While a job waits for the flip, no other job is sent to that printer, so nobody prints on your flipped sheets; **Cancel** frees the printer. A document with an odd number of pages gets a blank back for the last sheet, and a single page is printed as it is. Only PDFs (or documents converted to PDF) can be split. If the printer does not say whether it has duplex, the server asks for the native two-sided printing as before.
+
+The way the stack goes back in the tray depends on the printer, so the pages can be adjusted in `appsettings.json`:
+
+```json
+{
+  "Printing": {
+    "ManualDuplex": {
+      "Enabled": true,
+      "Printers": ["DCP-1610W"],
+      "ReverseBackPages": true,
+      "RotateBackPages": false
+    }
+  }
+}
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `Enabled` | `true` | Use the manual mode for the printers that say they have no two-sided printing. |
+| `Printers` | none | Printers (by name) that always use the manual mode, even if they say they have duplex. |
+| `ReverseBackPages` | `true` | Print the backs from the last to the first, as a stack that came out face down needs. Set it to `false` if the backs come out in the wrong order. |
+| `RotateBackPages` | `false` | Turn the backs by 180°. Set it to `true` if the backs come out upside down; for `two-sided-short-edge` the meaning is inverted automatically. |
+
+To find the right settings, print a 4-page PDF with the page numbers in `two-sided-long-edge/` and check the sheets once.
 
 ## Folders
 
-Inside the folder the file comes from (the main one or a printer's subfolder) the server creates:
+The server creates these folders once, inside the watched folder (never inside a printer's folder or a mode folder):
 
 | Folder | Content |
 |---|---|
@@ -65,7 +99,7 @@ Inside the folder the file comes from (the main one or a printer's subfolder) th
 | `duplicates/` | Files that arrived while the same file was already queued. |
 | `cancelled/` | Jobs cancelled by the user. |
 
-The watcher ignores all of them.
+The watcher ignores all of them. Jobs queued by an older version keep their files in the folders next to the file they came from, and finish there.
 
 **Upgrading from an earlier version.** The names used to be in Italian (`processati`, `errori`, `stallo`, `duplicati`, `annullati`; for the print options `verticale`, `orizzontale`, `fronte`, `fronte-retro`, `fronte-retro-corto`). The states in the database are renamed on their own at startup (migration `EnglishStateNames`), but the folders are not: before starting the new version rename the existing ones (or empty them), otherwise the watcher no longer recognizes them as queue folders and publishes their files again. The option folders (`orizzontale/` and the like) must be renamed the same way: files put in `orizzontale/` would be seen as files of a printer called "orizzontale".
 
@@ -83,7 +117,7 @@ A file is identified by origin folder, name, creation date and the SHA-256 hash 
 Every `PollInterval` the worker does two things, in this order.
 
 1. **Checks the `printing` jobs.** It asks the backend for the state: if it is completed the job becomes `completed` and the file goes to `processed/`; if it is in error it counts as a failed attempt; otherwise the stall rule applies (below). If the backend does not answer the job stays as it is.
-2. **Sends the `pending` jobs**, oldest first. One job at a time per printer, different printers in parallel: a stuck printer does not block the others. A printer named by the subfolder is looked up case-insensitively; with no subfolder the default one is used. The job gets the number of copies from its options.
+2. **Sends the `pending` jobs**, oldest first. One job at a time per printer, different printers in parallel: a stuck printer does not block the others. A printer named by the subfolder is looked up case-insensitively; with no subfolder the default one is used. The job gets the number of copies and the collation from its options (with manual two-sided printing the copies are laid out in the files and each file is sent once).
 
 **Attempts.** If the backend refuses the job, raises an error or reports a print error, the job goes back to `pending` with the reason saved and starts again after `RetryBaseDelay × 2^(attempt-1)`: with the default values 30 s, 1 min, 2 min, 4 min. At the fifth failed attempt it becomes `failed` and the file goes to `errors/`.
 

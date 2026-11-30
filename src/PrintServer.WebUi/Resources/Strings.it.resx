@@ -60,6 +60,10 @@
   <data name="Jobs.Next" xml:space="preserve"><value>Successivi</value></data>
   <data name="Jobs.Range" xml:space="preserve"><value>{0}-{1} di {2}</value></data>
   <data name="Jobs.Empty" xml:space="preserve"><value>Nessun lavoro</value></data>
+  <data name="State.AwaitingFlip" xml:space="preserve"><value>In attesa di capovolgimento</value></data>
+  <data name="Action.Continue" xml:space="preserve"><value>Continua</value></data>
+  <data name="Action.Continued" xml:space="preserve"><value>Stampa delle pagine sul retro in corso.</value></data>
+  <data name="Flip.Hint" xml:space="preserve"><value>Le pagine sul fronte sono stampate. Capovolgi il mazzo di fogli come richiede la tua stampante, rimettilo nel vassoio di ingresso e premi Continua per stampare le pagine sul retro.</value></data>
   <data name="Action.Retry" xml:space="preserve"><value>Riprova</value></data>
   <data name="Action.Cancel" xml:space="preserve"><value>Annulla</value></data>
   <data name="Action.Requeued" xml:space="preserve"><value>Lavoro rimesso in coda.</value></data>
@@ -72,6 +76,10 @@
   <data name="Add.Duplex" xml:space="preserve"><value>Fronte/retro</value></data>
   <data name="Add.Default" xml:space="preserve"><value>Predefinito</value></data>
   <data name="Add.DefaultPrinter" xml:space="preserve"><value>Predefinita</value></data>
+  <data name="Add.Copies" xml:space="preserve"><value>Copie</value></data>
+  <data name="Add.Collation" xml:space="preserve"><value>Fascicolazione</value></data>
+  <data name="Add.Uncollated" xml:space="preserve"><value>Non fascicolate (raggruppate: 1-1, 2-2)</value></data>
+  <data name="Add.Collated" xml:space="preserve"><value>Fascicolate (in sequenza: 1-2, 1-2)</value></data>
   <data name="Add.Portrait" xml:space="preserve"><value>Verticale</value></data>
   <data name="Add.Landscape" xml:space="preserve"><value>Orizzontale</value></data>
   <data name="Add.OneSided" xml:space="preserve"><value>Solo fronte</value></data>
@@ -81,6 +89,8 @@
   <data name="Add.Added" xml:space="preserve"><value>{0}: aggiunto, sarà accodato tra pochi secondi.</value></data>
   <data name="Add.Failed" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="Options.Defaults" xml:space="preserve"><value>Predefinite</value></data>
+  <data name="Options.CopiesCollated" xml:space="preserve"><value>{0} copie (fascicolate)</value></data>
+  <data name="Options.CopiesUncollated" xml:space="preserve"><value>{0} copie (non fascicolate)</value></data>
   <data name="Options.Separator" xml:space="preserve"><value>, </value></data>
   <data name="Error.Denied" xml:space="preserve"><value>Non hai il permesso per questa operazione.</value></data>
   <data name="Error.QueueOff" xml:space="preserve"><value>La coda non è attiva: manca la cartella osservata (Watcher:Path).</value></data>

@@ -6,7 +6,7 @@ namespace PrintServer.WebUi;
 public static class Display
 {
     public static IReadOnlyList<JobState> AllStates { get; } =
-        [JobState.Pending, JobState.Converting, JobState.Printing, JobState.Completed, JobState.Failed, JobState.Stalled, JobState.Cancelled];
+        [JobState.Pending, JobState.Converting, JobState.Printing, JobState.Completed, JobState.Failed, JobState.Stalled, JobState.Cancelled, JobState.AwaitingFlip];
 
     public static string StateClass(JobState state) => state switch
     {
@@ -17,6 +17,8 @@ public static class Display
     };
 
     public static bool CanRetry(JobState state) => state is JobState.Failed or JobState.Stalled or JobState.Cancelled;
+
+    public static bool CanContinue(JobState state) => state == JobState.AwaitingFlip;
 
     public static bool CanCancel(JobState state) => JobStates.IsActive(state);
 }

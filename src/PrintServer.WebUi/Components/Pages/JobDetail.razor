@@ -17,6 +17,10 @@
     {
         <h1>@_job.FileName</h1>
         <p><span class="badge @Display.StateClass(_job.State)">@T.StateLabel(_job.State)</span></p>
+        @if (Display.CanContinue(_job.State))
+        {
+            <p class="banner">@T["Flip.Hint"]</p>
+        }
         @if (!string.IsNullOrEmpty(_job.LastError))
         {
             <p class="banner bad">@_job.LastError</p>
@@ -35,16 +39,22 @@
             <dt>@T["Column.DocumentPath"]</dt><dd><code>@_job.DocumentPath</code></dd>
             <dt>@T["Column.Id"]</dt><dd><code>@_job.Id</code></dd>
         </dl>
-        <AuthorizeView Policy="@WebUiPermissions.ManagePolicy">
+        <AuthorizeView Policy="@WebUiPermissions.FlipPolicy">
             <p class="actions">
-                @if (Display.CanRetry(_job.State))
+                @if (Display.CanContinue(_job.State))
                 {
-                    <button type="button" @onclick="RetryAsync">@T["Action.Retry"]</button>
+                    <button type="button" @onclick="ContinueAsync">@T["Action.Continue"]</button>
                 }
-                @if (Display.CanCancel(_job.State))
-                {
-                    <button type="button" class="danger" @onclick="CancelAsync">@T["Action.Cancel"]</button>
-                }
+                <AuthorizeView Policy="@WebUiPermissions.ManagePolicy" Context="manage">
+                    @if (Display.CanRetry(_job.State))
+                    {
+                        <button type="button" @onclick="RetryAsync">@T["Action.Retry"]</button>
+                    }
+                    @if (Display.CanCancel(_job.State))
+                    {
+                        <button type="button" class="danger" @onclick="CancelAsync">@T["Action.Cancel"]</button>
+                    }
+                </AuthorizeView>
             </p>
         </AuthorizeView>
     }
@@ -61,6 +71,8 @@
     protected override async Task LoadAsync(CancellationToken ct) => _job = await View.JobAsync(Id, ct);
 
     private Task RetryAsync() => RunAsync(Actions.RetryAsync(Id, CancellationToken.None), T["Action.Requeued"]);
+
+    private Task ContinueAsync() => RunAsync(Actions.ContinueAsync(Id, CancellationToken.None), T["Action.Continued"]);
 
     private Task CancelAsync() => RunAsync(Actions.CancelAsync(Id, CancellationToken.None), T["Action.Cancelled"]);
 

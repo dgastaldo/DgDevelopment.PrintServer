@@ -5,7 +5,7 @@ namespace PrintServer.Watching;
 
 internal sealed class FolderScanner
 {
-    private const int MaxOptionDepth = 2;
+    private const int MaxOptionDepth = 3;
 
     private readonly IFileSystem _fileSystem;
     private readonly FileFilter _filter;
@@ -39,7 +39,12 @@ internal sealed class FolderScanner
                 continue;
             }
 
-            if (PrintOptionFolders.TryApply(name, PrintOptions.Default, out var applied))
+            if (string.Equals(name, QueueFolders.DefaultPrinter, StringComparison.OrdinalIgnoreCase))
+            {
+                AddFiles(directory, null, PrintOptions.Default, files);
+                ScanOptionFolders(directory, null, PrintOptions.Default, 0, files);
+            }
+            else if (PrintOptionFolders.TryApply(name, PrintOptions.Default, out var applied))
             {
                 AddFiles(directory, null, applied, files);
                 ScanOptionFolders(directory, null, applied, 1, files);

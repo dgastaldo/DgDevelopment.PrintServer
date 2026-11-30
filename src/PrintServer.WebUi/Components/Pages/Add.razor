@@ -37,6 +37,15 @@
                     <option value="@DuplexMode.TwoSidedShortEdge">@T["Add.TwoSidedShortEdge"]</option>
                 </select>
             </label>
+            <label>@T["Add.Copies"]
+                <input type="number" min="1" max="@PrintOptionFolders.MaxCopies" @bind="_copies" />
+            </label>
+            <label>@T["Add.Collation"]
+                <select @bind="_collate" disabled="@(_copies < 2)">
+                    <option value="@false">@T["Add.Uncollated"]</option>
+                    <option value="@true">@T["Add.Collated"]</option>
+                </select>
+            </label>
         </form>
         @if (_printers.Error is not null)
         {
@@ -58,6 +67,8 @@
     private string _printer = string.Empty;
     private PageOrientation _orientation = PageOrientation.Default;
     private DuplexMode _duplex = DuplexMode.Default;
+    private int _copies = 1;
+    private bool _collate;
     private readonly List<(string Text, bool Failed)> _results = [];
 
     private string Accept => string.Join(",", View.AcceptedExtensions);
@@ -67,7 +78,7 @@
     private async Task UploadAsync(InputFileChangeEventArgs args)
     {
         _results.Clear();
-        var options = new PrintOptions(_orientation, _duplex);
+        var options = new PrintOptions(_orientation, _duplex, _copies, _collate && _copies > 1);
         foreach (var file in args.GetMultipleFiles(20))
         {
             try

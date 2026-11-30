@@ -333,7 +333,7 @@ public sealed class SqliteJobStoreTests : IDisposable
         command.Parameters.AddWithValue("$id", job.Id.ToString().ToUpperInvariant());
         var json = (string?)await command.ExecuteScalarAsync();
 
-        Assert.Equal("""{"orientation":"landscape","duplex":"twoSidedShortEdge","copies":3}""", json);
+        Assert.Equal("""{"orientation":"landscape","duplex":"twoSidedShortEdge","copies":3,"collate":false}""", json);
     }
 
     [Fact]

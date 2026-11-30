@@ -18,14 +18,15 @@ public sealed class CupsBackendTests : IDisposable
     [Fact]
     public async Task ListPrintersRunsLpstatAndParsesTheOutput()
     {
-        _runner.Returns(0, "printer A is idle.  enabled since x\nsystem default destination: A\n");
+        _runner.Returns(0, "printer A is idle.  enabled since x\nsystem default destination: A\n").Returns(0, "Duplex/Duplex: *None DuplexNoTumble\n");
 
         var printers = await Create().ListPrintersAsync(CancellationToken.None);
 
         var printer = Assert.Single(printers);
         Assert.Equal("A", printer.Name);
         Assert.True(printer.IsDefault);
-        var call = Assert.Single(_runner.Calls);
+        Assert.Equal(DuplexSupport.Supported, printer.Duplex);
+        var call = _runner.Calls[0];
         Assert.Equal("lpstat-bin", call.FileName);
         Assert.Equal(["-l", "-p", "-d"], call.Arguments);
     }
@@ -59,7 +60,7 @@ public sealed class CupsBackendTests : IDisposable
         Assert.Equal("Office-42", result.BackendJobId);
         var call = Assert.Single(_runner.Calls);
         Assert.Equal("lp-bin", call.FileName);
-        Assert.Equal(["-d", "Office", "-n", "3", "-t", "Invoice; rm -rf /", Path.GetFullPath(_file)], call.Arguments);
+        Assert.Equal(["-d", "Office", "-n", "3", "-t", "Invoice; rm -rf /", "-o", "collate=false", Path.GetFullPath(_file)], call.Arguments);
     }
 
     [Fact]
