@@ -1,0 +1,160 @@
+@page "/users"
+@page "/it/users"
+@attribute [Authorize(Policy = WebUiPermissions.AdminPolicy)]
+@inherits RefreshingComponent
+@inject UserAdministration Admin
+@using PrintServer.Core.Accounts
+@using PrintServer.Queue.Accounts
+
+<main class="page">
+    <h1>@T["Users.Title"]</h1>
+    @if (!Admin.Available)
+    {
+        <p class="banner">@T["Users.Unavailable"]</p>
+    }
+    else
+    {
+        @if (_error is not null)
+        {
+            <p class="banner bad">@_error</p>
+        }
+        @if (_secret is not null)
+        {
+            <div class="banner">
+                <p>@T.Format(_secretIsNew ? "Users.Created" : "Users.ResetDone", _secret.Name ?? string.Empty)</p>
+                <p><code>@Passphrase.Format(_secret.Passphrase ?? string.Empty)</code></p>
+                <p class="note">@T["Users.Nato"] @NatoAlphabet.Spell(_secret.Passphrase ?? string.Empty)</p>
+                <p class="note">@T["Users.Once"]</p>
+            </div>
+        }
+
+        <h2>@T["Users.Create"]</h2>
+        <form class="filters" @onsubmit="CreateAsync">
+            <label>@T["Users.Name"]
+                <input type="text" @bind="_name" maxlength="@LocalAccounts.MaxNameLength" autocomplete="off" />
+            </label>
+            @foreach (var (flag, key) in Flags)
+            {
+                <label>
+                    <span><input type="checkbox" checked="@_newPermissions.HasFlag(flag)" @onchange="e => ToggleNew(flag, e)" /> @T[key]</span>
+                </label>
+            }
+            <button type="submit">@T["Users.CreateButton"]</button>
+        </form>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>@T["Users.Name"]</th>
+                    <th>@T["Users.Permissions"]</th>
+                    <th>@T["Users.State"]</th>
+                    <th>@T["Users.LastLogin"]</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in _users)
+                {
+                    <tr>
+                        <td>@user.Name</td>
+                        <td>
+                            @foreach (var (flag, key) in Flags)
+                            {
+                                <label class="note">
+                                    <input type="checkbox" checked="@user.Permissions.HasFlag(flag)" @onchange="e => TogglePermissionAsync(user, flag, e)" /> @T[key]
+                                </label>
+                            }
+                        </td>
+                        <td><span class="badge @StateClass(user)">@StateLabel(user)</span></td>
+                        <td>@(user.LastLoginAt is { } at ? at.ToLocalTime().ToString("g", System.Globalization.CultureInfo.GetCultureInfo(T.Language)) : T["Users.Never"])</td>
+                        <td class="actions">
+                            <button type="button" @onclick="() => ResetAsync(user)">@T["Users.Reset"]</button>
+                            <button type="button" @onclick="() => ToggleDisabledAsync(user)">@T[user.Disabled ? "Users.Enable" : "Users.Disable"]</button>
+                            @if (_confirmDelete == user.Id)
+                            {
+                                <button type="button" class="danger" @onclick="() => DeleteAsync(user)">@T["Users.ConfirmDelete"]</button>
+                                <button type="button" @onclick="() => _confirmDelete = null">@T["Users.Cancel"]</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="danger" @onclick="() => _confirmDelete = user.Id">@T["Users.Delete"]</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</main>
+
+@code {
+    private static readonly (UserPermissions Flag, string Key)[] Flags =
+    [
+        (UserPermissions.View, "Users.Perm.View"),
+        (UserPermissions.Manage, "Users.Perm.Manage"),
+        (UserPermissions.Add, "Users.Perm.Add"),
+        (UserPermissions.Admin, "Users.Perm.Admin"),
+    ];
+
+    private IReadOnlyList<LocalUser> _users = [];
+    private string _name = string.Empty;
+    private UserPermissions _newPermissions = UserPermissions.View | UserPermissions.Manage | UserPermissions.Add;
+    private string? _error;
+    private UserActionResult? _secret;
+    private bool _secretIsNew;
+    private Guid? _confirmDelete;
+
+    protected override async Task LoadAsync(CancellationToken ct) => _users = await Admin.ListAsync(ct);
+
+    private string StateLabel(LocalUser user) =>
+        T[user.Disabled ? "Users.Disabled" : user.LockedUntil > DateTimeOffset.UtcNow ? "Users.Locked" : "Users.Active"];
+
+    private static string StateClass(LocalUser user) =>
+        user.Disabled ? "muted" : user.LockedUntil > DateTimeOffset.UtcNow ? "bad" : "ok";
+
+    private void ToggleNew(UserPermissions flag, ChangeEventArgs args) =>
+        _newPermissions = args.Value is true ? _newPermissions | flag : _newPermissions & ~flag;
+
+    private async Task CreateAsync()
+    {
+        var result = await Admin.CreateAsync(_name, _newPermissions, Token);
+        await ShowAsync(result, isNew: true);
+        if (result.Succeeded)
+        {
+            _name = string.Empty;
+        }
+    }
+
+    private async Task ResetAsync(LocalUser user) => await ShowAsync(await Admin.ResetAsync(user.Id, Token), isNew: false);
+
+    private async Task TogglePermissionAsync(LocalUser user, UserPermissions flag, ChangeEventArgs args)
+    {
+        var permissions = args.Value is true ? user.Permissions | flag : user.Permissions & ~flag;
+        await ShowAsync(await Admin.SetPermissionsAsync(user.Id, permissions, Token), isNew: false, keepSecret: true);
+    }
+
+    private async Task ToggleDisabledAsync(LocalUser user) =>
+        await ShowAsync(await Admin.SetDisabledAsync(user.Id, !user.Disabled, Token), isNew: false, keepSecret: true);
+
+    private async Task DeleteAsync(LocalUser user)
+    {
+        _confirmDelete = null;
+        await ShowAsync(await Admin.DeleteAsync(user.Id, Token), isNew: false, keepSecret: true);
+    }
+
+    private async Task ShowAsync(UserActionResult result, bool isNew, bool keepSecret = false)
+    {
+        _error = result.Succeeded ? null : result.Error;
+        if (result.Passphrase is not null)
+        {
+            _secret = result;
+            _secretIsNew = isNew;
+        }
+        else if (!keepSecret)
+        {
+            _secret = null;
+        }
+
+        await ReloadAsync();
+    }
+}
