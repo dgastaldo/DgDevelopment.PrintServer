@@ -231,4 +231,14 @@ public sealed class DebPackageTests : IDisposable
         Assert.Equal(1, code);
         Assert.Contains("PrintServer.Host not found", output, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task TheHttpsQuestionsAreAskedAtHighPriorityBecauseUbuntuSkipsTheLowerOnes()
+    {
+        var config = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/packaging/deb/config"));
+
+        Assert.Contains("db_input high printserver/https", config, StringComparison.Ordinal);
+        Assert.DoesNotContain("db_input medium", config, StringComparison.Ordinal);
+        Assert.DoesNotContain("db_input low", config, StringComparison.Ordinal);
+    }
 }
