@@ -167,8 +167,9 @@ jobs:
           $version = (Select-String -Path src/PrintServer.Host/PrintServer.Host.csproj -Pattern '<Version>(.*)</Version>' | Select-Object -First 1).Matches[0].Groups[1].Value
           dotnet tool install --global wix --version 5.0.2
           wix extension add -g WixToolset.Util.wixext/5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2
           New-Item -ItemType Directory packages | Out-Null
-          wix build -arch x64 -ext WixToolset.Util.wixext `
+          wix build -arch x64 -ext WixToolset.Util.wixext -ext WixToolset.UI.wixext `
             -d "SourceDir=$PWD\publish\printserver-win-x64" -d "ConfigDir=$PWD\deploy\packaging\windows" -d "Version=$version" `
             -o "packages\DgDev.PrintServer-$version-x64.msi" deploy\packaging\windows\PrintServer.wxs
 
