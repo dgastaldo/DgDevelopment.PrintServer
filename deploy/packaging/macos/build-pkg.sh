@@ -12,6 +12,7 @@
 #   /opt/printserver/current/                 the published files
 #   /opt/printserver/appsettings.example.json the example configuration (copied once by the postinstall)
 #   /opt/printserver/uninstall.sh             removes the program, keeps configuration and data
+#   /opt/printserver/https-setup              nginx and a step-ca certificate for the web page (run it when it is wanted)
 #   /Library/LaunchDaemons/com.printserver.plist
 # The package is not signed or notarized: macOS asks for confirmation the first time it is opened.
 set -euo pipefail
@@ -56,6 +57,7 @@ mkdir -p "${ROOT}/opt/printserver/current" "${ROOT}/Library/LaunchDaemons" "${SC
 cp -R "${PUBLISH_DIR}/." "${ROOT}/opt/printserver/current/"
 install -m 0644 "${SERVICE_DIR}/appsettings.example.json" "${ROOT}/opt/printserver/appsettings.example.json"
 install -m 0755 "${HERE}/uninstall.sh" "${ROOT}/opt/printserver/uninstall.sh"
+install -m 0755 "${SERVICE_DIR}/https-setup" "${ROOT}/opt/printserver/https-setup"
 install -m 0644 "${SERVICE_DIR}/com.printserver.plist" "${ROOT}/Library/LaunchDaemons/com.printserver.plist"
 install -m 0755 "${HERE}/preinstall" "${SCRIPTS}/preinstall"
 install -m 0755 "${HERE}/postinstall" "${SCRIPTS}/postinstall"

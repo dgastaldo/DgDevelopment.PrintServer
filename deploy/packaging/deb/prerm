@@ -14,4 +14,13 @@ case "$1" in
     ;;
 esac
 
+case "$1" in
+  remove)
+    # The nginx site and the renewal timer are ours: take them away with the program.
+    if [ -x /usr/lib/printserver/https-setup ]; then
+      /usr/lib/printserver/https-setup remove || true
+    fi
+    ;;
+esac
+
 exit 0

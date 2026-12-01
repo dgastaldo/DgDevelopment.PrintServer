@@ -4,7 +4,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using PrintServer.Core.Accounts;
 using PrintServer.Core.Queue;
+using PrintServer.Queue.Accounts;
 
 namespace PrintServer.Queue;
 
@@ -53,6 +55,8 @@ public static class QueueServiceCollectionExtensions
         });
         services.TryAddSingleton<IJobStore, SqliteJobStore>();
         services.TryAddSingleton<IJobFiles, PhysicalJobFiles>();
+        services.TryAddSingleton<IUserStore, SqliteUserStore>();
+        services.TryAddSingleton<LocalAccounts>();
         services.TryAddSingleton<StallEvaluator>();
         services.TryAddSingleton<JobIntake>();
         services.TryAddSingleton<JobRecovery>();

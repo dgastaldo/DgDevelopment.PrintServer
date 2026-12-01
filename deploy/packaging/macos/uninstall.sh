@@ -8,6 +8,10 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
+# The HTTPS renewal (see https-setup) goes away with the program; the nginx site and the certificate are configuration and stay:
+# "sudo /opt/printserver/https-setup remove" takes them away.
+launchctl bootout system/com.printserver.https-renew >/dev/null 2>&1 || true
+rm -f /Library/LaunchDaemons/com.printserver.https-renew.plist
 launchctl bootout system/com.printserver >/dev/null 2>&1 || true
 # bootout returns before the process is gone: wait until launchd no longer knows the service.
 for _ in 1 2 3 4 5 6 7 8 9 10; do
