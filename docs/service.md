@@ -61,6 +61,18 @@ Il pacchetto installa anche `/usr/bin/printserver`, la [riga di comando](cli.htm
 
 Rimozione: `sudo apt remove dgdev.printserver` ferma il servizio e toglie i file; la configurazione, il database della coda e la cartella di ingresso restano (anche con `purge`), così non si perdono dati. Usa il pacchetto **oppure** `install-service.sh`/`update.sh`, non entrambi: usano gli stessi percorsi.
 
+### Pacchetto .rpm
+
+Per Fedora, RHEL, Rocky, AlmaLinux e openSUSE ogni release pubblica `dgdev.printserver-<versione>-1.x86_64.rpm` e `.aarch64.rpm`. Fa le stesse cose del `.deb` (binario in `/opt/printserver/current`, unit in `/usr/lib/systemd/system`, utente `printserver`, `/var/printserver/inbox`, `/usr/bin/printserver`, servizio abilitato e avviato) e conserva `/etc/printserver/appsettings.json` negli aggiornamenti.
+
+```bash
+sudo dnf install ./dgdev.printserver-1.10.0-1.x86_64.rpm
+```
+
+Un `.rpm` non può fare domande durante l'installazione, quindi HTTPS si imposta in `/etc/printserver/https.conf` (`ENABLED=yes`, `HOSTNAME`, `CA_URL`, `FINGERPRINT`, `PROVISIONER`): il pacchetto lo legge dopo l'installazione e a ogni aggiornamento e, con `ENABLED=yes`, esegue la stessa configurazione del `.deb`. Puoi anche eseguire in qualsiasi momento `sudo printserver https setup --hostname <nome> --ca-url <url> --fingerprint <sha256>` (vedi [pagina web](webui.html)). `nginx` è raccomandato; `step-cli` non è nei repository di Fedora, installalo da smallstep.
+
+Rimozione: `sudo dnf remove dgdev.printserver` ferma il servizio, toglie il sito nginx e il timer di rinnovo e conserva la configurazione, il database della coda e la cartella di ingresso. La CI lo installa e lo rimuove in un container Fedora; il servizio vero e proprio (systemd) non è stato provato su una Fedora reale.
+
 ## macOS (launchd)
 
 ```bash
