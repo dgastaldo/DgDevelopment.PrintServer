@@ -211,7 +211,7 @@ cmd_setup() {
   printf '%s' "${PROVISIONER}" | grep -Eq '^[A-Za-z0-9._-]+$' || fail "the provisioner name '${PROVISIONER}' is not valid." 2
   printf '%s' "${UPSTREAM}" | grep -Eq '^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]+$' || fail "the address of the service must be a local one, like http://127.0.0.1:5000" 2
 
-  need nginx "Install it with: sudo apt install nginx"
+  need nginx "Install it with your package manager (sudo apt install nginx, sudo dnf install nginx, brew install nginx)."
   need step "Install step-cli (https://smallstep.com/docs/step-cli/installation) and run this again."
 
   mkdir -p "${CONF_DIR}"
