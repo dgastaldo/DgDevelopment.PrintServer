@@ -34,6 +34,9 @@ exit 0
 
 %post
 install -d -o printserver -g printserver -m 0775 /var/printserver/inbox
+if [ ! -f /etc/printserver/appsettings.json ]; then
+  install -D -m 0644 /usr/share/printserver/appsettings.example.json /etc/printserver/appsettings.json
+fi
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || :
   systemctl enable printserver.service >/dev/null 2>&1 || :
@@ -68,7 +71,8 @@ exit 0
 /usr/lib/systemd/system/printserver-https-renew.service
 /usr/lib/systemd/system/printserver-https-renew.timer
 %dir /etc/printserver
-%config(noreplace) /etc/printserver/appsettings.json
+%dir /usr/share/printserver
+/usr/share/printserver/appsettings.example.json
 %config(noreplace) /etc/printserver/https.conf
 /usr/bin/printserver
 %dir /usr/lib/printserver
