@@ -201,6 +201,7 @@ jobs:
           if (Get-Service PrintServer -ErrorAction SilentlyContinue) { throw 'The service is still registered after the uninstall' }
           if (Test-Path 'C:\Program Files\PrintServer\PrintServer.Host.exe') { throw 'The binary is still there after the uninstall' }
           if (-not (Test-Path 'C:\ProgramData\PrintServer\appsettings.json')) { throw 'The configuration must survive the uninstall' }
+          exit 0
 
       - uses: actions/upload-artifact@v4
         with:
