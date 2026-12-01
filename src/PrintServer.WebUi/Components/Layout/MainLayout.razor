@@ -10,6 +10,9 @@
         <AuthorizeView Policy="@WebUiPermissions.AddPolicy">
             <NavLink href="@T.Link("/add")">@T["Nav.Add"]</NavLink>
         </AuthorizeView>
+        <AuthorizeView Policy="@WebUiPermissions.AdminPolicy">
+            <NavLink href="@T.Link("/users")">@T["Nav.Users"]</NavLink>
+        </AuthorizeView>
     </nav>
     <div class="who">
         <AuthorizeView>
