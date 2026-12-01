@@ -126,7 +126,7 @@ jobs:
       - name: Install, run the command line and uninstall in Fedora
         if: matrix.rid == 'linux-x64'
         run: |
-          docker run --rm -v "$PWD/packages:/packages:ro" fedora:latest sh -ec '
+          docker run --rm -v "$PWD/packages:/packages:ro" fedora:latest sh -exc '
             dnf install -y /packages/*.rpm
             getent passwd printserver
             test -x /opt/printserver/current/PrintServer.Host
