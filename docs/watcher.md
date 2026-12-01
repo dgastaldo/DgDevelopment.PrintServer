@@ -56,7 +56,7 @@ inbox/
 
 Le cartelle della coda esistono una volta sola, nella cartella osservata: mai dentro la cartella di una stampante o di una modalità. Un file messo direttamente nella cartella osservata va ancora alla stampante predefinita (la vecchia struttura continua a funzionare). Il nome della sottocartella è un dato non fidato: il watcher non verifica che la stampante esista, lo farà il worker.
 
-Le cartelle di `default-printer` e di ogni stampante elencata dal backend (tranne quella predefinita, che usa `default-printer`) le crea il server all'avvio e le ricontrolla ogni minuto, così la struttura è sempre la stessa. Una stampante non può chiamarsi `default-printer`, come una cartella della coda o come una cartella di modalità.
+Le cartelle di `default-printer` e di ogni stampante elencata dal backend, compresa quella predefinita (ha anche una cartella con il proprio nome oltre a `default-printer`), le crea il server all'avvio e le ricontrolla ogni minuto, così la struttura è sempre la stessa. Una stampante non può chiamarsi `default-printer`, come una cartella della coda o come una cartella di modalità.
 
 **Orientamento, fronte/retro e copie.** Dentro la cartella di una stampante, sottocartelle con un nome riservato impostano come stampare i file che contengono:
 

@@ -58,6 +58,8 @@ public sealed class WebUiTests : IDisposable
                 builder.UseSetting("WebUi:RequireHttpsMetadata", "false");
             }
 
+            builder.UseSetting("WebUi:AllowedNetworks:0", "0.0.0.0/0");
+            builder.UseSetting("WebUi:AllowedNetworks:1", "::/0");
             foreach (var (key, value) in settings)
             {
                 builder.UseSetting(key, value);
