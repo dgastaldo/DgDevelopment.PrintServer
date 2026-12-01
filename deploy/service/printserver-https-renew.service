@@ -1,0 +1,7 @@
+[Unit]
+Description=Renew the HTTPS certificate of PrintServer
+Documentation=https://github.com/dgastaldo/DgDevelopment.PrintServer
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/printserver/https-setup renew

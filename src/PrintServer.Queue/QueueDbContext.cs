@@ -1,12 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using PrintServer.Core.Queue;
+using PrintServer.Queue.Accounts;
 
 namespace PrintServer.Queue;
 
 public sealed class QueueDbContext(DbContextOptions<QueueDbContext> options) : DbContext(options)
 {
     public DbSet<JobEntity> Jobs => Set<JobEntity>();
+
+    public DbSet<UserEntity> Users => Set<UserEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -18,6 +21,24 @@ public sealed class QueueDbContext(DbContextOptions<QueueDbContext> options) : D
         var state = new ValueConverter<JobState, string>(
             value => JobStateNames.ToDatabase(value),
             value => JobStateNames.FromDatabase(value));
+
+        modelBuilder.Entity<UserEntity>(user =>
+        {
+            user.ToTable("users");
+            user.HasKey(u => u.Id);
+
+            user.Property(u => u.Id).HasColumnName("id");
+            user.Property(u => u.Name).HasColumnName("name").UseCollation("NOCASE").IsRequired();
+            user.Property(u => u.PasswordHash).HasColumnName("password_hash").IsRequired();
+            user.Property(u => u.Permissions).HasColumnName("permissions");
+            user.Property(u => u.CreatedAt).HasColumnName("created_at").HasConversion(ticks);
+            user.Property(u => u.LastLoginAt).HasColumnName("last_login_at").HasConversion(ticks);
+            user.Property(u => u.FailedAttempts).HasColumnName("failed_attempts");
+            user.Property(u => u.LockedUntil).HasColumnName("locked_until").HasConversion(ticks);
+            user.Property(u => u.Disabled).HasColumnName("disabled");
+
+            user.HasIndex(u => u.Name).HasDatabaseName("ux_users_name").IsUnique();
+        });
 
         modelBuilder.Entity<JobEntity>(job =>
         {
