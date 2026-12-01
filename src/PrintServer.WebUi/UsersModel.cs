@@ -75,9 +75,19 @@ public sealed class UsersModel(UserAdministration administration, UiText text)
         await ShowAsync(await administration.DeleteAsync(user.Id, ct).ConfigureAwait(false), isNew: false, keepSecret: true, ct).ConfigureAwait(false);
     }
 
-    public string StateLabel(LocalUser user) => text[StateKey(user)];
+    public string StateLabel(LocalUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
 
-    public static string StateClass(LocalUser user) => user.Disabled ? "muted" : IsLocked(user) ? "bad" : "ok";
+        return text[StateKey(user)];
+    }
+
+    public static string StateClass(LocalUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return user.Disabled ? "muted" : IsLocked(user) ? "bad" : "ok";
+    }
 
     public string LastLogin(LocalUser user)
     {
