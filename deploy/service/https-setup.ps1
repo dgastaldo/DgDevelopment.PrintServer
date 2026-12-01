@@ -4,6 +4,7 @@ HTTPS for the PrintServer page on Windows: a private nginx in front of the servi
 
 .DESCRIPTION
   https-setup.ps1 setup -Hostname <name> -CaUrl <https://ca:9000> -Fingerprint <sha256> [-Provisioner acme] [-Upstream http://127.0.0.1:5000] [-NginxDir <folder>] [-StepPath <step.exe>]
+  https-setup.ps1 ask        asks the questions on the console (also: setup without options, on a console)
   https-setup.ps1 renew      renews the certificate when it is close to its end (a daily scheduled task runs it)
   https-setup.ps1 status
   https-setup.ps1 remove [-Purge]
@@ -20,7 +21,7 @@ PRINTSERVER_DATA puts the data folder somewhere else (tests).
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup', 'renew', 'status', 'remove')]
+    [ValidateSet('setup', 'ask', 'renew', 'status', 'remove')]
     [string]$Command,
     [string]$Hostname,
     [string]$CaUrl,
@@ -300,7 +301,31 @@ function Request-Certificate([string]$Step, $Values) {
     return $true
 }
 
+function Read-HttpsAnswers {
+    $answer = Read-Host 'Set up HTTPS for the PrintServer page now (nginx and a certificate from your step-ca)? [y/N]'
+    if ($answer -notmatch '^(y|yes|s|si|sì)$') { return $null }
+    $defaultName = [System.Net.Dns]::GetHostEntry([string]::Empty).HostName
+    $name = Read-Host "Name of this computer for the HTTPS page (the one the other computers use) [$defaultName]"
+    if (-not $name) { $name = $defaultName }
+    $url = Read-Host 'Address of the step-ca (for example https://ca.example.lan:9000)'
+    $print = Read-Host 'SHA-256 fingerprint of the root certificate of the step-ca (step certificate fingerprint root_ca.crt)'
+    $prov = Read-Host 'Name of the ACME provisioner of the step-ca [acme]'
+    if (-not $prov) { $prov = 'acme' }
+    return [pscustomobject]@{ Hostname = $name; CaUrl = $url; Fingerprint = $print; Provisioner = $prov }
+}
+
 function Invoke-Setup {
+    if (-not $Hostname -and -not $CaUrl -and -not $Fingerprint) {
+        if (-not [Environment]::UserInteractive -or $env:PRINTSERVER_NONINTERACTIVE) {
+            Stop-Setup 'give -Hostname, -CaUrl and -Fingerprint (or run this on a console to be asked).' 2
+        }
+        $answers = Read-HttpsAnswers
+        if (-not $answers) { Show-Info 'HTTPS skipped. You can do it later with: https-setup.ps1 ask'; return }
+        $Hostname = $answers.Hostname
+        $CaUrl = $answers.CaUrl
+        $Fingerprint = $answers.Fingerprint
+        $Provisioner = $answers.Provisioner
+    }
     $fingerprintValue = ($Fingerprint -replace '[: ]', '').ToLowerInvariant()
     $problems = Test-Parameters -Hostname $Hostname -CaUrl $CaUrl -Fingerprint $fingerprintValue -Provisioner $Provisioner -Upstream $Upstream
     if ($problems.Count -gt 0) { Stop-Setup ($problems -join ' ') 2 }
@@ -404,6 +429,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     }
     switch ($Command) {
         'setup' { Invoke-Setup }
+        'ask' { Invoke-Setup }
         'renew' { Invoke-Renew }
         'status' { Invoke-Status }
         'remove' { Invoke-Remove }

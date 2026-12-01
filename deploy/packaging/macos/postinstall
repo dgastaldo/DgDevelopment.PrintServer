@@ -19,4 +19,7 @@ chown root:wheel /Library/LaunchDaemons/com.printserver.plist
 chmod 644 /Library/LaunchDaemons/com.printserver.plist
 launchctl bootout system/com.printserver >/dev/null 2>&1 || true
 launchctl bootstrap system /Library/LaunchDaemons/com.printserver.plist
+# HTTPS (nginx and step-ca): the answers of "${CONFIG_DIR}/https.conf" if it says ENABLED=yes, the questions when "sudo installer"
+# runs on a terminal; the Installer window cannot ask, so there only a hint is left in the installer log.
+/opt/printserver/https-setup auto || echo "PrintServer: the HTTPS setup did not finish. Run: sudo /opt/printserver/https-setup ask" >&2
 exit 0

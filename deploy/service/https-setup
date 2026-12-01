@@ -2,6 +2,9 @@
 # HTTPS for the PrintServer page: nginx in front of the service, with a certificate from step-ca (ACME, http-01).
 #
 #   https-setup setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner acme] [--upstream http://127.0.0.1:5000]
+#   https-setup ask        asks the questions on the terminal, then sets up (also: setup without options, on a terminal)
+#   https-setup auto       what the packages run after the install: the answers of https.conf if it says ENABLED=yes,
+#                          otherwise the questions when there is a terminal, otherwise only a hint
 #   https-setup renew      renews the certificate when it is close to its end (run every day by a timer)
 #   https-setup status
 #   https-setup remove [--purge]
@@ -31,6 +34,8 @@ case "${OS}" in
 esac
 
 SETTINGS="${CONF_DIR}/https.env"
+ANSWERS="${CONF_DIR}/https.conf"
+TTY_DEVICE="${PRINTSERVER_HTTPS_TTY:-/dev/tty}"
 export STEPPATH="${CONF_DIR}/step"
 TLS_DIR="${CONF_DIR}/tls"
 CRT="${TLS_DIR}/printserver.crt"
@@ -67,6 +72,7 @@ fail() { printf 'printserver https: %s\n' "$*" >&2; exit "${2:-1}"; }
 usage() {
   cat >&2 <<'USAGE'
 Usage: printserver https setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner acme] [--upstream http://127.0.0.1:5000]
+       printserver https ask            (asks the questions, then sets up)
        printserver https renew | status | remove [--purge]
 USAGE
   exit 2
@@ -187,7 +193,63 @@ certificate_is_good() {
   [ -s "${CRT}" ] && [ -s "${KEY}" ] && ! step certificate needs-renewal "${CRT}" --expires-in "${EXPIRES_IN}" >/dev/null 2>&1
 }
 
+tty_usable() { ( : < "${TTY_DEVICE}" ) 2>/dev/null; }
+
+# prompt <variable> <text> <default>: reads one answer from the terminal (a package script has no standard input).
+prompt() {
+  printf '%s%s: ' "$2" "${3:+ [$3]}" >&2
+  answer=""
+  IFS= read -r answer <&3 || answer=""
+  [ -n "${answer}" ] || answer="$3"
+  eval "$1=\$answer"
+}
+
+cmd_ask() {
+  tty_usable || fail "there is no terminal to ask on. Run: printserver https setup --hostname <name> --ca-url <url> --fingerprint <sha256>" 2
+  exec 3< "${TTY_DEVICE}"
+  printf 'Set up HTTPS for the PrintServer page now (nginx and a certificate from your step-ca)? [y/N] ' >&2
+  answer=""
+  IFS= read -r answer <&3 || answer=""
+  case "${answer}" in
+    y | Y | yes | YES | s | S | si | SI) ;;
+    *) say "HTTPS skipped. You can do it later with: printserver https ask"; exec 3<&-; return 0 ;;
+  esac
+  default_host="$(hostname -f 2>/dev/null || hostname 2>/dev/null || true)"
+  ask_host="" ask_ca="" ask_fingerprint="" ask_provisioner=""
+  prompt ask_host "Name of this computer for the HTTPS page (the one the other computers use)" "${default_host}"
+  prompt ask_ca "Address of the step-ca (for example https://ca.example.lan:9000)" ""
+  prompt ask_fingerprint "SHA-256 fingerprint of the root certificate of the step-ca (step certificate fingerprint root_ca.crt)" ""
+  prompt ask_provisioner "Name of the ACME provisioner of the step-ca" "acme"
+  exec 3<&-
+  cmd_setup --hostname "${ask_host}" --ca-url "${ask_ca}" --fingerprint "${ask_fingerprint}" --provisioner "${ask_provisioner}"
+}
+
+cmd_auto() {
+  if [ -s "${SETTINGS}" ]; then
+    say "HTTPS is already set up: nothing to ask."
+    return 0
+  fi
+  if [ -r "${ANSWERS}" ]; then
+    ENABLED=no HOSTNAME= CA_URL= FINGERPRINT= PROVISIONER=acme
+    # shellcheck disable=SC1090
+    . "${ANSWERS}"
+    if [ "${ENABLED}" = "yes" ]; then
+      cmd_setup --hostname "${HOSTNAME}" --ca-url "${CA_URL}" --fingerprint "${FINGERPRINT}" --provisioner "${PROVISIONER:-acme}"
+      return 0
+    fi
+  fi
+  if [ -z "${PRINTSERVER_NONINTERACTIVE:-}" ] && tty_usable; then
+    cmd_ask
+    return 0
+  fi
+  say "HTTPS is not set up. To do it: fill in ${ANSWERS} (ENABLED=yes) and run \"printserver https auto\", or run \"printserver https ask\"."
+}
+
 cmd_setup() {
+  if [ $# -eq 0 ] && tty_usable; then
+    cmd_ask
+    return 0
+  fi
   HOSTNAME_VALUE=""
   CA_URL=""
   FINGERPRINT=""
@@ -392,6 +454,8 @@ command="$1"
 shift
 case "${command}" in
   setup) cmd_setup "$@" ;;
+  ask) cmd_ask ;;
+  auto) cmd_auto ;;
   renew) cmd_renew ;;
   status) cmd_status ;;
   remove) cmd_remove "$@" ;;
