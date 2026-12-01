@@ -13,7 +13,7 @@ Every production release (tag `vX.Y.Z`, `main` branch) publishes the binaries an
 | macOS | Homebrew formula `dgdev-printserver` | Homebrew user service | `brew install dgdev-printserver` (needs the tap) | `brew upgrade` | `brew uninstall` |
 | Linux, macOS, Windows | `printserver-<platform>.tar.gz` / `.zip` | the self-contained binary only | extract and run the service script | update scripts in `deploy/personal` | see [system service](service.html) |
 
-`<platform>` is `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` or `win-x64`. The Windows zip also contains `install-service.ps1`.
+`<platform>` is `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` or `win-x64`. The Windows zip also contains `install-service.ps1` and `https-setup.ps1` (HTTPS with nginx, see [web page](webui.html)).
 
 ## Which one to choose
 

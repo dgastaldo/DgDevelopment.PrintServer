@@ -53,7 +53,7 @@ jobs:
           mkdir -p dist
           if [ "${{ matrix.rid }}" = "win-x64" ]; then
             # The service installer travels with the binary: unzip into C:\ProgramData\PrintServer\current and run it.
-            cp deploy/service/install-service.ps1 "out/printserver-${{ matrix.rid }}/"
+            cp deploy/service/install-service.ps1 deploy/service/https-setup.ps1 "out/printserver-${{ matrix.rid }}/"
             cp deploy/packaging/windows/appsettings.json "out/printserver-${{ matrix.rid }}/appsettings.example.json"
             (cd out && zip -qr "../dist/printserver-${{ matrix.rid }}.zip" "printserver-${{ matrix.rid }}")
           else
@@ -190,6 +190,12 @@ jobs:
           foreach ($path in 'C:\Program Files\PrintServer\PrintServer.Host.exe', 'C:\ProgramData\PrintServer\appsettings.json', 'C:\ProgramData\PrintServer\inbox') {
             if (-not (Test-Path $path)) { throw "$path is missing after the install" }
           }
+          $https = 'C:\Program Files\PrintServer\https-setup.ps1'
+          if (-not (Test-Path $https)) { throw "$https is missing after the install" }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $https setup -Hostname 'bad host' -CaUrl 'http://x' -Fingerprint 'zz'
+          if ($LASTEXITCODE -ne 2) { throw "https-setup.ps1 should refuse bad input with exit code 2, not $LASTEXITCODE" }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $https status
+          if ($LASTEXITCODE -ne 1) { throw "https-setup.ps1 status should say that HTTPS is not set up (exit code 1), not $LASTEXITCODE" }
           $uninstall = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /l*v uninstall.log" -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "Uninstall failed with exit code $($uninstall.ExitCode)" }
           if (Get-Service PrintServer -ErrorAction SilentlyContinue) { throw 'The service is still registered after the uninstall' }
