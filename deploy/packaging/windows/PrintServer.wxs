@@ -17,6 +17,14 @@
       InstallerVersion="500"
       Compressed="yes">
 
+    <!-- HTTPS can be asked for at install time (msiexec /i ... HTTPS_HOSTNAME=printserver.lan HTTPS_CA_URL=https://ca.lan:9000
+         HTTPS_FINGERPRINT=<sha256> [HTTPS_PROVISIONER=acme]); without them nothing is set up and
+         "https-setup.ps1 ask" asks the same questions on a console later. -->
+    <Property Id="HTTPS_HOSTNAME" Secure="yes" />
+    <Property Id="HTTPS_CA_URL" Secure="yes" />
+    <Property Id="HTTPS_FINGERPRINT" Secure="yes" />
+    <Property Id="HTTPS_PROVISIONER" Value="acme" Secure="yes" />
+
     <MajorUpgrade DowngradeErrorMessage="A newer version of DgDev.PrintServer is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
@@ -77,7 +85,15 @@
         Execute="deferred"
         Impersonate="no"
         Return="ignore" />
+    <CustomAction
+        Id="SetUpHttps"
+        Directory="INSTALLFOLDER"
+        ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]https-setup.ps1&quot; setup -Hostname &quot;[HTTPS_HOSTNAME]&quot; -CaUrl &quot;[HTTPS_CA_URL]&quot; -Fingerprint &quot;[HTTPS_FINGERPRINT]&quot; -Provisioner &quot;[HTTPS_PROVISIONER]&quot;"
+        Execute="deferred"
+        Impersonate="no"
+        Return="ignore" />
     <InstallExecuteSequence>
+      <Custom Action="SetUpHttps" After="StartServices" Condition="HTTPS_HOSTNAME&lt;&gt;&quot;&quot; AND HTTPS_CA_URL&lt;&gt;&quot;&quot; AND HTTPS_FINGERPRINT&lt;&gt;&quot;&quot; AND NOT REMOVE" />
       <Custom Action="RemoveHttps" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
 

@@ -4,6 +4,7 @@ HTTPS for the PrintServer page on Windows: a private nginx in front of the servi
 
 .DESCRIPTION
   https-setup.ps1 setup -Hostname <name> -CaUrl <https://ca:9000> -Fingerprint <sha256> [-Provisioner acme] [-Upstream http://127.0.0.1:5000] [-NginxDir <folder>] [-StepPath <step.exe>]
+  https-setup.ps1 ask        asks the questions on the console (also: setup without options, on a console)
   https-setup.ps1 renew      renews the certificate when it is close to its end (a daily scheduled task runs it)
   https-setup.ps1 status
   https-setup.ps1 remove [-Purge]
@@ -20,7 +21,7 @@ PRINTSERVER_DATA puts the data folder somewhere else (tests).
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup', 'renew', 'status', 'remove')]
+    [ValidateSet('setup', 'ask', 'renew', 'status', 'remove')]
     [string]$Command,
     [string]$Hostname,
     [string]$CaUrl,
@@ -300,9 +301,50 @@ function Request-Certificate([string]$Step, $Values) {
     return $true
 }
 
+function Read-HttpsAnswers {
+    $answer = Read-Host 'Set up HTTPS for the PrintServer page now (nginx and a certificate from your step-ca)? [y/N]'
+    if ($answer -notmatch '^(y|yes|s|si|sì)$') { return $null }
+    $defaultName = [System.Net.Dns]::GetHostEntry([string]::Empty).HostName
+    $name = Read-Host "Name of this computer for the HTTPS page (the one the other computers use) [$defaultName]"
+    if (-not $name) { $name = $defaultName }
+    $url = Read-Host 'Address of the step-ca (for example https://ca.example.lan:9000)'
+    $print = Read-Host 'SHA-256 fingerprint of the root certificate of the step-ca (step certificate fingerprint root_ca.crt)'
+    $prov = Read-Host 'Name of the ACME provisioner of the step-ca [acme]'
+    if (-not $prov) { $prov = 'acme' }
+    return [pscustomobject]@{ Hostname = $name; CaUrl = $url; Fingerprint = $print; Provisioner = $prov }
+}
+
+function Get-SetupAnswers {
+    if ($Hostname -or $CaUrl -or $Fingerprint) {
+        return [pscustomobject]@{ Hostname = $Hostname; CaUrl = $CaUrl; Fingerprint = $Fingerprint; Provisioner = $Provisioner }
+    }
+    if (-not [Environment]::UserInteractive -or $env:PRINTSERVER_NONINTERACTIVE) {
+        Stop-Setup 'give -Hostname, -CaUrl and -Fingerprint (or run this on a console to be asked).' 2
+    }
+    return Read-HttpsAnswers
+}
+
+function Request-FirstCertificate([string]$Nginx, [string]$Step, $Values) {
+    if (Test-CertificateGood $Step) {
+        Show-Info "The certificate for $($Values.Hostname) is still good: not asking for a new one."
+        return
+    }
+    Show-Info "Asking the CA for a certificate for $($Values.Hostname) (ACME, through nginx on port 80)"
+    Write-NginxConfiguration 'http' $Values
+    if (-not (Update-Nginx $Nginx)) { Restore-NginxConfiguration; Stop-Setup 'nginx does not accept the temporary configuration (nginx -t).' }
+    if (-not (Request-Certificate $Step $Values)) { Stop-Setup "the CA did not issue the certificate. It must reach this computer on port 80 by the name $($Values.Hostname)." }
+}
+
+function Open-Firewall([string]$Nginx) {
+    if (Get-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyContinue) { return }
+    New-NetFirewallRule -DisplayName $FirewallRule -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80, 443 -Program $Nginx -Profile Domain, Private | Out-Null
+}
+
 function Invoke-Setup {
-    $fingerprintValue = ($Fingerprint -replace '[: ]', '').ToLowerInvariant()
-    $problems = Test-Parameters -Hostname $Hostname -CaUrl $CaUrl -Fingerprint $fingerprintValue -Provisioner $Provisioner -Upstream $Upstream
+    $answers = Get-SetupAnswers
+    if (-not $answers) { Show-Info 'HTTPS skipped. You can do it later with: https-setup.ps1 ask'; return }
+    $fingerprintValue = ($answers.Fingerprint -replace '[: ]', '').ToLowerInvariant()
+    $problems = Test-Parameters -Hostname $answers.Hostname -CaUrl $answers.CaUrl -Fingerprint $fingerprintValue -Provisioner $answers.Provisioner -Upstream $Upstream
     if ($problems.Count -gt 0) { Stop-Setup ($problems -join ' ') 2 }
 
     $nginx = Find-Nginx $NginxDir
@@ -310,24 +352,16 @@ function Invoke-Setup {
     $step = Find-Step $StepPath
     if (-not $step) { Stop-Setup 'step not found. Install it with: winget install Smallstep.step (then open a new PowerShell) and run this again, or pass -StepPath.' }
 
-    $values = [pscustomobject]@{ Hostname = $Hostname; CaUrl = $CaUrl; Fingerprint = $fingerprintValue; Provisioner = $Provisioner; Upstream = $Upstream; NginxExe = $nginx }
+    $values = [pscustomobject]@{ Hostname = $answers.Hostname; CaUrl = $answers.CaUrl; Fingerprint = $fingerprintValue; Provisioner = $answers.Provisioner; Upstream = $Upstream; NginxExe = $nginx }
     Initialize-NginxFolders
     $values | ConvertTo-Json | Set-Content -LiteralPath $Settings -Encoding Ascii
 
-    Show-Info "Trusting the CA $CaUrl"
+    Show-Info "Trusting the CA $($values.CaUrl)"
     $env:STEPPATH = $StepHome
-    if ((Invoke-Native $step @('ca', 'bootstrap', '--ca-url', $CaUrl, '--fingerprint', $fingerprintValue, '--force')) -ne 0) { Stop-Setup 'the CA could not be trusted (check the address and the fingerprint).' }
+    if ((Invoke-Native $step @('ca', 'bootstrap', '--ca-url', $values.CaUrl, '--fingerprint', $fingerprintValue, '--force')) -ne 0) { Stop-Setup 'the CA could not be trusted (check the address and the fingerprint).' }
 
     Register-NginxTask $nginx
-    $good = Test-CertificateGood $step
-    if ($good) {
-        Show-Info "The certificate for $Hostname is still good: not asking for a new one."
-    } else {
-        Show-Info "Asking the CA for a certificate for $Hostname (ACME, through nginx on port 80)"
-        Write-NginxConfiguration 'http' $values
-        if (-not (Update-Nginx $nginx)) { Restore-NginxConfiguration; Stop-Setup 'nginx does not accept the temporary configuration (nginx -t).' }
-        if (-not (Request-Certificate $step $values)) { Stop-Setup "the CA did not issue the certificate. It must reach this computer on port 80 by the name $Hostname." }
-    }
+    Request-FirstCertificate $nginx $step $values
 
     Write-NginxConfiguration 'full' $values
     if (-not (Update-Nginx $nginx)) {
@@ -339,11 +373,9 @@ function Invoke-Setup {
 
     Set-ServiceEnvironment
     Register-RenewTask
-    if (-not (Get-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyContinue)) {
-        New-NetFirewallRule -DisplayName $FirewallRule -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80, 443 -Program $nginx -Profile Domain, Private | Out-Null
-    }
+    Open-Firewall $nginx
     Show-Info ''
-    Show-Info "HTTPS is ready: https://$Hostname/"
+    Show-Info "HTTPS is ready: https://$($values.Hostname)/"
     Show-Info "The certificate is renewed by itself (scheduled task '$RenewTask'). Ports 80 and 443 are open on the private and domain networks."
     Show-Info 'Sign-in is required: create the first user with  & "C:\Program Files\PrintServer\PrintServer.Host.exe" user create <name> --superadmin'
 }
@@ -404,6 +436,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     }
     switch ($Command) {
         'setup' { Invoke-Setup }
+        'ask' { Invoke-Setup }
         'renew' { Invoke-Renew }
         'status' { Invoke-Status }
         'remove' { Invoke-Remove }

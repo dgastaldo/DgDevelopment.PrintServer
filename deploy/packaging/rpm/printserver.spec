@@ -39,16 +39,8 @@ if [ -d /run/systemd/system ]; then
   systemctl enable printserver.service >/dev/null 2>&1 || :
   systemctl restart printserver.service || :
 fi
-if [ -r /etc/printserver/https.conf ]; then
-  ENABLED=no HOSTNAME= CA_URL= FINGERPRINT= PROVISIONER=acme
-  . /etc/printserver/https.conf
-  if [ "${ENABLED}" = "yes" ]; then
-    /usr/lib/printserver/https-setup setup --hostname "${HOSTNAME}" --ca-url "${CA_URL}" --fingerprint "${FINGERPRINT}" --provisioner "${PROVISIONER:-acme}" ||
-      echo "PrintServer: the HTTPS setup did not finish. Fix what is said above and run: sudo printserver https setup --hostname <name> --ca-url <url> --fingerprint <sha256>" >&2
-  else
-    echo "PrintServer: HTTPS is not set up. Fill in /etc/printserver/https.conf and run: sudo printserver https setup" >&2
-  fi
-fi
+/usr/lib/printserver/https-setup auto ||
+  echo "PrintServer: the HTTPS setup did not finish. Fix what is said above and run: sudo printserver https ask" >&2
 exit 0
 
 %preun

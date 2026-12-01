@@ -142,7 +142,7 @@ public sealed class RpmPackageTests : IDisposable
         Assert.Contains("groupadd -r printserver", scripts, StringComparison.Ordinal);
         Assert.Contains("/var/printserver/inbox", scripts, StringComparison.Ordinal);
         Assert.Contains("systemctl enable printserver.service", scripts, StringComparison.Ordinal);
-        Assert.Contains("/usr/lib/printserver/https-setup setup", scripts, StringComparison.Ordinal);
+        Assert.Contains("/usr/lib/printserver/https-setup auto", scripts, StringComparison.Ordinal);
         Assert.Contains("/usr/lib/printserver/https-setup remove", scripts, StringComparison.Ordinal);
     }
 
