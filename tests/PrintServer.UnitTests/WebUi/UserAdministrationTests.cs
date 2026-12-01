@@ -245,4 +245,145 @@ public sealed partial class UserAdministrationTests : IDisposable
         Assert.False(administration.Available);
         Assert.False(result.Succeeded);
     }
+
+    private static UsersModel ModelFor(WebApplicationFactory<Program> factory, params string[] permissions) =>
+        new(AdministrationFor(factory, permissions), new UiText(new FakeNavigation()));
+
+    [Fact]
+    public async Task ThePageModelCreatesAUserAndShowsThePassphraseOnce()
+    {
+        var model = ModelFor(Create(), Admin);
+        await model.LoadAsync(CancellationToken.None);
+        model.Name = "anna";
+        model.ToggleNew(UserPermissions.Admin, on: true);
+        model.ToggleNew(UserPermissions.Add, on: false);
+
+        await model.CreateAsync(CancellationToken.None);
+
+        Assert.True(model.Available);
+        Assert.Null(model.Error);
+        Assert.True(model.SecretIsNew);
+        Assert.Equal("anna", model.Secret!.Name);
+        Assert.Equal(string.Empty, model.Name);
+        var anna = Assert.Single(model.Users);
+        Assert.Equal(UserPermissions.View | UserPermissions.Manage | UserPermissions.Admin, anna.Permissions);
+        Assert.Equal("active", model.StateLabel(anna));
+        Assert.Equal("ok", UsersModel.StateClass(anna));
+        Assert.Equal("never", model.LastLogin(anna));
+    }
+
+    [Fact]
+    public async Task ThePageModelShowsTheErrorAndKeepsWhatWasTyped()
+    {
+        var model = ModelFor(Create(), Admin);
+        model.Name = "bad name";
+
+        await model.CreateAsync(CancellationToken.None);
+
+        Assert.NotNull(model.Error);
+        Assert.Null(model.Secret);
+        Assert.Equal("bad name", model.Name);
+    }
+
+    [Fact]
+    public async Task ThePageModelResetsDisablesChangesAndDeletes()
+    {
+        var model = ModelFor(Create(), Admin);
+        model.Name = "boss";
+        model.ToggleNew(UserPermissions.Admin, on: true);
+        await model.CreateAsync(CancellationToken.None);
+        model.Name = "anna";
+        model.ToggleNew(UserPermissions.Admin, on: false);
+        await model.CreateAsync(CancellationToken.None);
+        var anna = model.Users.Single(user => user.Name == "anna");
+
+        await model.ResetAsync(anna, CancellationToken.None);
+        var reset = model.Secret;
+        await model.TogglePermissionAsync(anna, UserPermissions.Add, on: false, CancellationToken.None);
+        var afterPermission = model.Secret;
+        anna = model.Users.Single(user => user.Name == "anna");
+        await model.ToggleDisabledAsync(anna, CancellationToken.None);
+        anna = model.Users.Single(user => user.Name == "anna");
+        var disabledLabel = model.StateLabel(anna);
+        var disabledClass = UsersModel.StateClass(anna);
+        model.ConfirmDelete = anna.Id;
+        await model.DeleteAsync(anna, CancellationToken.None);
+
+        Assert.False(model.SecretIsNew);
+        Assert.NotNull(reset!.Passphrase);
+        Assert.Same(reset, afterPermission);
+        Assert.Equal("disabled", disabledLabel);
+        Assert.Equal("muted", disabledClass);
+        Assert.Null(model.ConfirmDelete);
+        Assert.Equal(["boss"], model.Users.Select(user => user.Name));
+    }
+
+    [Fact]
+    public async Task ThePageModelReportsTheLastAdministrator()
+    {
+        var model = ModelFor(Create(), Admin);
+        model.Name = "boss";
+        model.ToggleNew(UserPermissions.Admin, on: true);
+        await model.CreateAsync(CancellationToken.None);
+        var boss = model.Users.Single();
+
+        await model.DeleteAsync(boss, CancellationToken.None);
+
+        Assert.Contains("administrator", model.Error, StringComparison.Ordinal);
+        Assert.Single(model.Users);
+    }
+
+    [Fact]
+    public void ALockedUserIsShownAsLocked()
+    {
+        var model = ModelFor(Create(), Admin);
+        var locked = new LocalUser(Guid.NewGuid(), "x", "h", UserPermissions.View, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, 0, DateTimeOffset.UtcNow.AddMinutes(5), false);
+
+        Assert.Equal("locked", model.StateLabel(locked));
+        Assert.Equal("bad", UsersModel.StateClass(locked));
+        Assert.NotEqual("never", model.LastLogin(locked));
+    }
+
+    [Fact]
+    public async Task ChangesToAUserThatDoesNotExistOrWithoutAnyPermissionAreRefused()
+    {
+        var factory = Create();
+        var administration = AdministrationFor(factory, Admin);
+        var anyone = Guid.NewGuid();
+        await administration.CreateAsync("anna", UserPermissions.View, CancellationToken.None);
+        var anna = (await administration.ListAsync(CancellationToken.None)).Single();
+
+        var results = new[]
+        {
+            await administration.ResetAsync(anyone, CancellationToken.None),
+            await administration.SetPermissionsAsync(anyone, UserPermissions.View, CancellationToken.None),
+            await administration.SetDisabledAsync(anyone, true, CancellationToken.None),
+            await administration.DeleteAsync(anyone, CancellationToken.None),
+            await administration.SetPermissionsAsync(anna.Id, UserPermissions.None, CancellationToken.None),
+        };
+
+        Assert.All(results, result => Assert.False(result.Succeeded));
+        Assert.All(results, result => Assert.NotNull(result.Error));
+    }
+
+    [Fact]
+    public async Task AViewerCannotResetChangeDisableOrDelete()
+    {
+        var factory = Create();
+        var administrator = AdministrationFor(factory, Admin);
+        await administrator.CreateAsync("anna", UserPermissions.View, CancellationToken.None);
+        var anna = (await administrator.ListAsync(CancellationToken.None)).Single();
+        var viewer = AdministrationFor(factory, "printserver.view");
+
+        var results = new[]
+        {
+            await viewer.ResetAsync(anna.Id, CancellationToken.None),
+            await viewer.SetPermissionsAsync(anna.Id, UserPermissions.Admin, CancellationToken.None),
+            await viewer.SetDisabledAsync(anna.Id, true, CancellationToken.None),
+            await viewer.DeleteAsync(anna.Id, CancellationToken.None),
+        };
+
+        Assert.All(results, result => Assert.False(result.Succeeded));
+        Assert.Single(await administrator.ListAsync(CancellationToken.None));
+    }
 }
