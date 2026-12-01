@@ -26,6 +26,8 @@ public sealed class UserAdministration(
     IOptions<WebUiOptions> options,
     UiText text)
 {
+    private string NotFound => text["Users.Error.NotFound"];
+
     public bool Available => options.Value.LocalLogin && services.GetService<LocalAccounts>() is not null && services.GetService<IUserStore>() is not null;
 
     public async Task<IReadOnlyList<LocalUser>> ListAsync(CancellationToken ct)
@@ -68,11 +70,11 @@ public sealed class UserAdministration(
         var user = await FindAsync(store, id, ct).ConfigureAwait(false);
         if (user is null)
         {
-            return UserActionResult.Failure(text["Users.Error.NotFound"]);
+            return UserActionResult.Failure(NotFound);
         }
 
         var passphrase = await accounts.ResetAsync(user.Name, ct).ConfigureAwait(false);
-        return passphrase is null ? UserActionResult.Failure(text["Users.Error.NotFound"]) : UserActionResult.Success(user.Name, passphrase);
+        return passphrase is null ? UserActionResult.Failure(NotFound) : UserActionResult.Success(user.Name, passphrase);
     }
 
     public async Task<UserActionResult> SetPermissionsAsync(Guid id, UserPermissions permissions, CancellationToken ct)
@@ -86,7 +88,7 @@ public sealed class UserAdministration(
         var user = await FindAsync(store, id, ct).ConfigureAwait(false);
         if (user is null)
         {
-            return UserActionResult.Failure(text["Users.Error.NotFound"]);
+            return UserActionResult.Failure(NotFound);
         }
 
         if (permissions == UserPermissions.None)
@@ -101,7 +103,7 @@ public sealed class UserAdministration(
 
         return await store.SetPermissionsAsync(id, permissions, ct).ConfigureAwait(false)
             ? UserActionResult.Success(user.Name)
-            : UserActionResult.Failure(text["Users.Error.NotFound"]);
+            : UserActionResult.Failure(NotFound);
     }
 
     public async Task<UserActionResult> SetDisabledAsync(Guid id, bool disabled, CancellationToken ct)
@@ -115,7 +117,7 @@ public sealed class UserAdministration(
         var user = await FindAsync(store, id, ct).ConfigureAwait(false);
         if (user is null)
         {
-            return UserActionResult.Failure(text["Users.Error.NotFound"]);
+            return UserActionResult.Failure(NotFound);
         }
 
         if (disabled && !await KeepsAnAdministratorAsync(store, user, ct).ConfigureAwait(false))
@@ -125,7 +127,7 @@ public sealed class UserAdministration(
 
         return await store.SetDisabledAsync(id, disabled, ct).ConfigureAwait(false)
             ? UserActionResult.Success(user.Name)
-            : UserActionResult.Failure(text["Users.Error.NotFound"]);
+            : UserActionResult.Failure(NotFound);
     }
 
     public async Task<UserActionResult> DeleteAsync(Guid id, CancellationToken ct)
@@ -139,7 +141,7 @@ public sealed class UserAdministration(
         var user = await FindAsync(store, id, ct).ConfigureAwait(false);
         if (user is null)
         {
-            return UserActionResult.Failure(text["Users.Error.NotFound"]);
+            return UserActionResult.Failure(NotFound);
         }
 
         if (!await KeepsAnAdministratorAsync(store, user, ct).ConfigureAwait(false))
@@ -149,7 +151,7 @@ public sealed class UserAdministration(
 
         return await store.DeleteAsync(id, ct).ConfigureAwait(false)
             ? UserActionResult.Success(user.Name)
-            : UserActionResult.Failure(text["Users.Error.NotFound"]);
+            : UserActionResult.Failure(NotFound);
     }
 
     private static async Task<LocalUser?> FindAsync(IUserStore store, Guid id, CancellationToken ct) =>

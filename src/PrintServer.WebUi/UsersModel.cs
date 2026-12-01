@@ -3,6 +3,13 @@ using PrintServer.Core.Accounts;
 
 namespace PrintServer.WebUi;
 
+internal enum UserState
+{
+    Active,
+    Disabled,
+    Locked,
+}
+
 /// <summary>What the Users page shows and does, apart from the markup: the list, the form to create a user, the message and the passphrase just given.</summary>
 public sealed class UsersModel(UserAdministration administration, UiText text)
 {
@@ -86,7 +93,12 @@ public sealed class UsersModel(UserAdministration administration, UiText text)
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        return user.Disabled ? "muted" : IsLocked(user) ? "bad" : "ok";
+        return StateOf(user) switch
+        {
+            UserState.Disabled => "muted",
+            UserState.Locked => "bad",
+            _ => "ok",
+        };
     }
 
     public string LastLogin(LocalUser user)
@@ -96,9 +108,22 @@ public sealed class UsersModel(UserAdministration administration, UiText text)
         return user.LastLoginAt is { } at ? at.ToLocalTime().ToString("g", CultureInfo.GetCultureInfo(text.Language)) : text["Users.Never"];
     }
 
-    private static bool IsLocked(LocalUser user) => user.LockedUntil > DateTimeOffset.UtcNow;
+    private static UserState StateOf(LocalUser user)
+    {
+        if (user.Disabled)
+        {
+            return UserState.Disabled;
+        }
 
-    private static string StateKey(LocalUser user) => user.Disabled ? "Users.Disabled" : IsLocked(user) ? "Users.Locked" : "Users.Active";
+        return user.LockedUntil > DateTimeOffset.UtcNow ? UserState.Locked : UserState.Active;
+    }
+
+    private static string StateKey(LocalUser user) => StateOf(user) switch
+    {
+        UserState.Disabled => "Users.Disabled",
+        UserState.Locked => "Users.Locked",
+        _ => "Users.Active",
+    };
 
     private async Task ShowAsync(UserActionResult result, bool isNew, bool keepSecret, CancellationToken ct)
     {
