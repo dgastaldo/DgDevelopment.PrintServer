@@ -126,6 +126,11 @@ install_linux() {
       -e "s#/opt/printserver#${INSTALL_DIR}#g" \
       "${SOURCE_DIR}/printserver.service" > "${UNIT_DIR}/${SERVICE_NAME}.service"
   say unit_installed "${UNIT_DIR}/${SERVICE_NAME}.service"
+  # HTTPS with nginx and step-ca (sudo /usr/lib/printserver/https-setup setup ...), not enabled until it is asked for.
+  install -d -m 0755 /usr/lib/printserver
+  install -m 0755 "${SOURCE_DIR}/https-setup" /usr/lib/printserver/https-setup
+  install -m 0644 "${SOURCE_DIR}/printserver-https-renew.service" "${UNIT_DIR}/printserver-https-renew.service"
+  install -m 0644 "${SOURCE_DIR}/printserver-https-renew.timer" "${UNIT_DIR}/printserver-https-renew.timer"
   if [[ "${START}" -eq 1 ]]; then
     systemctl daemon-reload
     systemctl enable --now "${SERVICE_NAME}"

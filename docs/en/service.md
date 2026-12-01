@@ -55,6 +55,10 @@ sudo apt install ./dgdev.printserver_1.8.0_amd64.deb
 
 The package puts the binary in `/opt/printserver/current` (the same path as the script), the unit in `/lib/systemd/system/printserver.service` and the example configuration in `/etc/printserver/appsettings.json`; it creates the `printserver` user and the `/var/printserver/inbox` folder, then enables and starts the service. Edit the configuration and restart (`sudo systemctl restart printserver`): the next upgrade does not overwrite the file (dpkg only asks what to do if it also changed in the package). It depends on `cups-client` and on the .NET libraries (ICU, OpenSSL) and recommends LibreOffice for documents.
 
+The package can also set up HTTPS for the web page (nginx and a certificate from your step-ca): see [web page](webui.html). It recommends `nginx` and `step-cli` for that, and asks the questions only on an interactive install.
+
+The package also installs `/usr/bin/printserver`, the [command line](cli.html) (`sudo printserver status`).
+
 Removal: `sudo apt remove dgdev.printserver` stops the service and removes the files; the configuration, the queue database and the inbox folder stay (even with `purge`), so no data is lost. Use the package **or** `install-service.sh`/`update.sh`, not both: they use the same paths.
 
 ## macOS (launchd)

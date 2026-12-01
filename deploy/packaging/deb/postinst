@@ -2,6 +2,11 @@
 # Runs after the files are unpacked. Creates the service user and the inbox, then starts the service.
 set -e
 
+# debconf must be loaded first: it runs this script again with the right descriptors.
+if [ -r /usr/share/debconf/confmodule ]; then
+  . /usr/share/debconf/confmodule
+fi
+
 # With dpkg --root (image builds, tests) there is no real system to configure.
 if [ -n "${DPKG_ROOT:-}" ]; then
   exit 0
@@ -20,6 +25,22 @@ case "$1" in
       systemctl enable printserver.service >/dev/null 2>&1 || true
       # A restart on upgrade, a first start on install.
       systemctl restart printserver.service || true
+    fi
+
+    # HTTPS with nginx and step-ca, only when it was asked for. A failure here must not break the installation.
+    if command -v db_get >/dev/null 2>&1; then
+      db_get printserver/https || RET=false
+      if [ "${RET}" = "true" ]; then
+        db_get printserver/hostname && https_host="${RET}"
+        db_get printserver/ca_url && https_ca="${RET}"
+        db_get printserver/ca_fingerprint && https_fingerprint="${RET}"
+        db_get printserver/provisioner && https_provisioner="${RET}"
+        if ! /usr/lib/printserver/https-setup setup \
+            --hostname "${https_host:-}" --ca-url "${https_ca:-}" --fingerprint "${https_fingerprint:-}" \
+            --provisioner "${https_provisioner:-acme}"; then
+          echo "PrintServer: the HTTPS setup did not finish. Fix what is said above and run: sudo printserver https setup --hostname <name> --ca-url <url> --fingerprint <sha256>" >&2
+        fi
+      fi
     fi
     ;;
 esac

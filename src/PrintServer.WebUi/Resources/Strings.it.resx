@@ -91,6 +91,14 @@
   <data name="Options.Defaults" xml:space="preserve"><value>Predefinite</value></data>
   <data name="Options.CopiesCollated" xml:space="preserve"><value>{0} copie (fascicolate)</value></data>
   <data name="Options.CopiesUncollated" xml:space="preserve"><value>{0} copie (non fascicolate)</value></data>
+  <data name="Login.Title" xml:space="preserve"><value>Accedi</value></data>
+  <data name="Login.Name" xml:space="preserve"><value>Nome utente</value></data>
+  <data name="Login.Passphrase" xml:space="preserve"><value>Passphrase</value></data>
+  <data name="Login.Hint" xml:space="preserve"><value>I 24 caratteri, oppure le 24 parole dell'alfabeto NATO (alfa, bravo, charlie, ...). Spazi, trattini e maiuscole non contano.</value></data>
+  <data name="Login.Submit" xml:space="preserve"><value>Accedi</value></data>
+  <data name="Login.Failed" xml:space="preserve"><value>Nome utente o passphrase errati.</value></data>
+  <data name="Login.Locked" xml:space="preserve"><value>Troppi tentativi. Riprova tra qualche minuto.</value></data>
+  <data name="Login.Oidc" xml:space="preserve"><value>Accedi con DgDevelopment Identity</value></data>
   <data name="Options.Separator" xml:space="preserve"><value>, </value></data>
   <data name="Error.Denied" xml:space="preserve"><value>Non hai il permesso per questa operazione.</value></data>
   <data name="Error.QueueOff" xml:space="preserve"><value>La coda non è attiva: manca la cartella osservata (Watcher:Path).</value></data>

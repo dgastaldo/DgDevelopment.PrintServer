@@ -15,7 +15,7 @@
         <AuthorizeView>
             <Authorized>
                 <span>@context.User.Identity?.Name</span>
-                @if (Settings.Value.IsOidcConfigured)
+                @if (Settings.Value.RequiresLogin)
                 {
                     <a href="@WebUiServiceCollectionExtensions.LogoutPath" @attributes="@NoEnhance">@T["Nav.SignOut"]</a>
                 }

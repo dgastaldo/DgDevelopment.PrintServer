@@ -1,0 +1,28 @@
+#!/bin/sh
+# The PrintServer command line (status, queue, job, retry, cancel, continue, user, ...).
+# It runs the service binary as the service user, so that it reads the same queue database and the same
+# configuration as the service: "sudo printserver status".
+set -eu
+
+BIN=/opt/printserver/current/PrintServer.Host
+SERVICE_USER=printserver
+export DOTNET_BUNDLE_EXTRACT_BASE_DIR=/tmp/.printserver-net
+
+# "printserver https ..." sets up HTTPS (nginx and step-ca): it needs root, not the service user.
+if [ "${1:-}" = "https" ]; then
+  shift
+  if [ "$(id -u)" -ne 0 ]; then
+    exec sudo /usr/lib/printserver/https-setup "$@"
+  fi
+  exec /usr/lib/printserver/https-setup "$@"
+fi
+
+if [ "$(id -un)" = "$SERVICE_USER" ]; then
+  exec "$BIN" "$@"
+fi
+
+if [ "$(id -u)" -eq 0 ]; then
+  exec runuser -u "$SERVICE_USER" -- env DOTNET_BUNDLE_EXTRACT_BASE_DIR="$DOTNET_BUNDLE_EXTRACT_BASE_DIR" "$BIN" "$@"
+fi
+
+exec sudo -u "$SERVICE_USER" env DOTNET_BUNDLE_EXTRACT_BASE_DIR="$DOTNET_BUNDLE_EXTRACT_BASE_DIR" "$BIN" "$@"

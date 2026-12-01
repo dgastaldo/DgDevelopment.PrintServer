@@ -3,6 +3,10 @@
 # even on purge; the service user stays so that those files keep an owner.
 set -e
 
+if [ -r /usr/share/debconf/confmodule ]; then
+  . /usr/share/debconf/confmodule
+fi
+
 if [ -n "${DPKG_ROOT:-}" ]; then
   exit 0
 fi
@@ -12,6 +16,16 @@ case "$1" in
     if [ -d /run/systemd/system ]; then
       systemctl disable printserver.service >/dev/null 2>&1 || true
       systemctl daemon-reload || true
+    fi
+    ;;
+esac
+
+case "$1" in
+  purge)
+    # The certificate, the trust in the CA and the saved HTTPS settings are configuration, not data.
+    rm -rf /etc/printserver/step /etc/printserver/tls /etc/printserver/https.env /var/lib/printserver-acme
+    if command -v db_purge >/dev/null 2>&1; then
+      db_purge || true
     fi
     ;;
 esac
