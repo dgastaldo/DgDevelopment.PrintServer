@@ -68,6 +68,19 @@
       </Component>
     </ComponentGroup>
 
+    <!-- https-setup.ps1 (copied from the publish folder with the other files) set up a private nginx, two scheduled tasks and
+         a firewall rule when HTTPS was asked for; removing the product takes them away (the certificate and the CA stay). -->
+    <CustomAction
+        Id="RemoveHttps"
+        Directory="INSTALLFOLDER"
+        ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]https-setup.ps1&quot; remove"
+        Execute="deferred"
+        Impersonate="no"
+        Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveHttps" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
     <Feature Id="Main" Title="DgDev.PrintServer" Level="1">
       <ComponentGroupRef Id="ServiceFiles" />
       <ComponentGroupRef Id="MachineData" />

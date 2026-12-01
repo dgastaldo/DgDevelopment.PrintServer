@@ -12,7 +12,7 @@ Ogni release di produzione (tag `vX.Y.Z`, ramo `main`) pubblica su GitHub, tra i
 | macOS | formula Homebrew `dgdev-printserver` | servizio utente di Homebrew | `brew install dgdev-printserver` (serve il tap) | `brew upgrade` | `brew uninstall` |
 | Linux, macOS, Windows | `printserver-<piattaforma>.tar.gz` / `.zip` | solo il binario self-contained | estrai e lancia lo script di servizio | script di aggiornamento in `deploy/personal` | vedi [servizio di sistema](service.html) |
 
-`<piattaforma>` è `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` o `win-x64`. Lo zip di Windows contiene anche `install-service.ps1`.
+`<piattaforma>` è `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` o `win-x64`. Lo zip di Windows contiene anche `install-service.ps1` e `https-setup.ps1` (HTTPS con nginx, vedi [pagina web](webui.html)).
 
 ## Quale scegliere
 
