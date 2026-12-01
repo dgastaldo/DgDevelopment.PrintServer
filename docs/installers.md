@@ -7,6 +7,7 @@ Ogni release di produzione (tag `vX.Y.Z`, ramo `main`) pubblica su GitHub, tra i
 | Sistema | File | Che cos'è | Come si installa | Aggiornamento | Rimozione |
 |---|---|---|---|---|---|
 | Debian, Ubuntu | `dgdev.printserver_<versione>_amd64.deb`, `_arm64.deb` | pacchetto con servizio systemd, utente e configurazione | `sudo apt install ./dgdev.printserver_…deb` | installa il nuovo `.deb` sopra | `sudo apt remove dgdev.printserver` |
+| Fedora, RHEL, Rocky, openSUSE | `dgdev.printserver-<versione>-1.x86_64.rpm`, `.aarch64.rpm` | pacchetto con servizio systemd, utente e configurazione | `sudo dnf install ./dgdev.printserver-…rpm` | installa il nuovo `.rpm` sopra | `sudo dnf remove dgdev.printserver` |
 | Windows | `DgDev.PrintServer-<versione>-x64.msi` | installer con servizio Windows | `msiexec /i … /qn` come amministratore | installa il nuovo MSI sopra | `msiexec /x …` o Impostazioni |
 | macOS | `DgDev.PrintServer-<versione>-arm64.pkg`, `-x64.pkg` | pacchetto con demone launchd (non firmato) | `sudo installer -pkg … -target /` | installa il nuovo pacchetto sopra | `sudo /opt/printserver/uninstall.sh` |
 | macOS | formula Homebrew `dgdev-printserver` | servizio utente di Homebrew | `brew install dgdev-printserver` (serve il tap) | `brew upgrade` | `brew uninstall` |
@@ -19,6 +20,7 @@ Ogni release di produzione (tag `vX.Y.Z`, ramo `main`) pubblica su GitHub, tra i
 - **Debian o Ubuntu:** il `.deb`.
 - **Windows:** l'MSI; lo zip con lo script se vuoi controllare tutto a mano.
 - **macOS:** il `.pkg` come servizio di sistema (parte all'avvio del Mac), Homebrew come servizio dell'utente.
+- **Fedora, RHEL e derivate:** l'`.rpm`.
 - **Altre distribuzioni Linux:** il `tar.gz` con `install-service.sh`.
 
 Usa un solo metodo per macchina: pacchetti e script usano gli stessi percorsi. Tutti **mantengono la configurazione e i dati** (database della coda, cartella di ingresso) quando aggiorni o rimuovi.

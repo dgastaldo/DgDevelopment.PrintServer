@@ -61,6 +61,18 @@ The package also installs `/usr/bin/printserver`, the [command line](cli.html) (
 
 Removal: `sudo apt remove dgdev.printserver` stops the service and removes the files; the configuration, the queue database and the inbox folder stay (even with `purge`), so no data is lost. Use the package **or** `install-service.sh`/`update.sh`, not both: they use the same paths.
 
+### The .rpm package
+
+For Fedora, RHEL, Rocky, AlmaLinux and openSUSE every release publishes `dgdev.printserver-<version>-1.x86_64.rpm` and `.aarch64.rpm`. It does the same as the `.deb` (binary in `/opt/printserver/current`, unit in `/usr/lib/systemd/system`, `printserver` user, `/var/printserver/inbox`, `/usr/bin/printserver`, service enabled and started) and keeps `/etc/printserver/appsettings.json` when you upgrade.
+
+```bash
+sudo dnf install ./dgdev.printserver-1.10.0-1.x86_64.rpm
+```
+
+An `.rpm` cannot ask questions while it installs, so HTTPS is set in `/etc/printserver/https.conf` (`ENABLED=yes`, `HOSTNAME`, `CA_URL`, `FINGERPRINT`, `PROVISIONER`): the package reads it after the install and on every upgrade and, if `ENABLED=yes`, runs the same setup as the `.deb`. You can also run `sudo printserver https setup --hostname <name> --ca-url <url> --fingerprint <sha256>` at any time (see [web page](webui.html)). `nginx` is recommended; `step-cli` is not in the Fedora repositories, install it from smallstep.
+
+Removal: `sudo dnf remove dgdev.printserver` stops the service, removes the nginx site and the renewal timer, and keeps the configuration, the queue database and the inbox folder. It was installed and removed in a Fedora container by the CI; the service itself (systemd) has not been tried on a real Fedora.
+
 ## macOS (launchd)
 
 ```bash

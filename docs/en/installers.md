@@ -7,6 +7,7 @@ Every production release (tag `vX.Y.Z`, `main` branch) publishes the binaries an
 | System | File | What it is | How to install | Upgrade | Removal |
 |---|---|---|---|---|---|
 | Debian, Ubuntu | `dgdev.printserver_<version>_amd64.deb`, `_arm64.deb` | package with systemd service, user and configuration | `sudo apt install ./dgdev.printserver_…deb` | install the new `.deb` over it | `sudo apt remove dgdev.printserver` |
+| Fedora, RHEL, Rocky, openSUSE | `dgdev.printserver-<version>-1.x86_64.rpm`, `.aarch64.rpm` | package with systemd service, user and configuration | `sudo dnf install ./dgdev.printserver-…rpm` | install the new `.rpm` over it | `sudo dnf remove dgdev.printserver` |
 | Windows | `DgDev.PrintServer-<version>-x64.msi` | installer with a Windows service | `msiexec /i … /qn` as administrator | install the new MSI over it | `msiexec /x …` or Settings |
 | macOS | `DgDev.PrintServer-<version>-arm64.pkg`, `-x64.pkg` | package with a launchd daemon (unsigned) | `sudo installer -pkg … -target /` | install the new package over it | `sudo /opt/printserver/uninstall.sh` |
 | macOS | Homebrew formula `dgdev-printserver` | Homebrew user service | `brew install dgdev-printserver` (needs the tap) | `brew upgrade` | `brew uninstall` |
@@ -19,6 +20,7 @@ Every production release (tag `vX.Y.Z`, `main` branch) publishes the binaries an
 - **Debian or Ubuntu:** the `.deb`.
 - **Windows:** the MSI; the zip with the script if you want to control everything by hand.
 - **macOS:** the `.pkg` as a system service (it starts when the Mac boots), Homebrew as a user service.
+- **Fedora, RHEL and derivatives:** the `.rpm`.
 - **Other Linux distributions:** the `tar.gz` with `install-service.sh`.
 
 Use a single method per machine: the packages and the scripts use the same paths. All of them **keep the configuration and the data** (queue database, inbox folder) when you upgrade or remove.

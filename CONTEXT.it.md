@@ -61,7 +61,7 @@ Gli stati dei backend sono normalizzati in un `JobStatus` comune (in coda, in st
 
 - Servizio: `AddWindowsService()`, `AddSystemd()`, `launchd` su macOS; file e script in `deploy/service`, descrizione in `docs/service.md`. Gli script del servizio parlano italiano o inglese.
 - `dotnet publish` self-contained single-file: `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`.
-- Installer: `.deb`, `.msi`, `.pkg` e formula Homebrew (`docs/installers.md`); MSI e `.pkg` non sono ancora firmati.
+- Installer: `.deb`, `.rpm`, `.msi`, `.pkg` e formula Homebrew (`docs/installers.md`); MSI e `.pkg` non sono ancora firmati.
 
 ### Punti delicati
 
