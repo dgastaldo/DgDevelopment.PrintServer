@@ -30,7 +30,8 @@ param(
     [string]$Upstream = 'http://127.0.0.1:5000',
     [string]$NginxDir,
     [string]$StepPath,
-    [switch]$Purge
+    [switch]$Purge,
+    [switch]$Elevated
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,9 +52,24 @@ $ExpiresIn = '33%'
 
 function Show-Info([string]$Text) { Write-Host $Text }
 
+function Wait-ForEnter {
+    if ($Elevated) { Read-Host 'Press Enter to close this window' | Out-Null }
+}
+
 function Stop-Setup([string]$Text, [int]$Code = 1) {
     [Console]::Error.WriteLine("printserver https: $Text")
+    Wait-ForEnter
     exit $Code
+}
+
+# Asks Windows for administrator rights (the UAC prompt) and runs this script again in a new window with the same options.
+function Start-Elevated($Bound) {
+    $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $PSCommandPath + '"'), $Command, '-Elevated')
+    foreach ($name in 'Hostname', 'CaUrl', 'Fingerprint', 'Provisioner', 'Upstream', 'NginxDir', 'StepPath') {
+        if ($Bound.ContainsKey($name)) { $arguments += @("-$name", ('"' + $Bound[$name] + '"')) }
+    }
+    if ($Purge) { $arguments += '-Purge' }
+    Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Verb RunAs
 }
 
 function Test-Parameters {
@@ -432,7 +448,11 @@ if ($MyInvocation.InvocationName -ne '.') {
     if (-not $Command) { Get-Help $PSCommandPath -Detailed | Out-String | Write-Host; exit 2 }
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     if (-not (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        Stop-Setup 'run this from an elevated PowerShell (Run as administrator).' 2
+        if (-not [Environment]::UserInteractive -or $Elevated -or $env:PRINTSERVER_NONINTERACTIVE) {
+            Stop-Setup 'run this from an elevated PowerShell (Run as administrator).' 2
+        }
+        Start-Elevated $PSBoundParameters
+        exit 0
     }
     switch ($Command) {
         'setup' { Invoke-Setup }
@@ -441,4 +461,5 @@ if ($MyInvocation.InvocationName -ne '.') {
         'status' { Invoke-Status }
         'remove' { Invoke-Remove }
     }
+    Wait-ForEnter
 }

@@ -119,7 +119,8 @@ public sealed class RpmPackageTests : IDisposable
         Assert.Contains("/usr/lib/systemd/system/printserver-https-renew.timer", listing, StringComparison.Ordinal);
         Assert.Contains("/usr/bin/printserver", listing, StringComparison.Ordinal);
         Assert.Contains("/usr/lib/printserver/https-setup", listing, StringComparison.Ordinal);
-        Assert.Contains("/etc/printserver/appsettings.json", configuration, StringComparison.Ordinal);
+        Assert.Contains("/usr/share/printserver/appsettings.example.json", listing, StringComparison.Ordinal);
+        Assert.DoesNotContain("/etc/printserver/appsettings.json", listing, StringComparison.Ordinal);
         Assert.Contains("/etc/printserver/https.conf", configuration, StringComparison.Ordinal);
         Assert.Contains("cups-client", requires, StringComparison.Ordinal);
         Assert.Contains("libicu", requires, StringComparison.Ordinal);

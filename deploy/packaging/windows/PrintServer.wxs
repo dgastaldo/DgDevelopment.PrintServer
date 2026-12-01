@@ -1,7 +1,7 @@
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <!--
     DgDev.PrintServer installer (WiX v5). Build with:
-      wix build -arch x64 -ext WixToolset.Util.wixext -d SourceDir=<publish folder> -d ConfigDir=<this folder> -d Version=<x.y.z> PrintServer.wxs
+      wix build -arch x64 -ext WixToolset.Util.wixext -ext WixToolset.UI.wixext -d SourceDir=<publish folder> -d ConfigDir=<this folder> -d Version=<x.y.z> PrintServer.wxs
     Installs the published files in "Program Files\PrintServer", registers the PrintServer Windows service
     (automatic start, restart after a failure, LocalSystem) and puts an example configuration in
     "%ProgramData%\PrintServer" together with the inbox folder. The configuration and the data are never
@@ -24,6 +24,22 @@
     <Property Id="HTTPS_CA_URL" Secure="yes" />
     <Property Id="HTTPS_FINGERPRINT" Secure="yes" />
     <Property Id="HTTPS_PROVISIONER" Value="acme" Secure="yes" />
+
+    <!-- The wizard (WixUI_InstallDir: license, folder, install) ends with a box "Set up HTTPS now". When it is ticked, a PowerShell
+         console opens (after the Windows administrator prompt) with the same questions as the .deb. A silent install
+         (msiexec /qn) shows no wizard: HTTPS is asked for with the properties above. -->
+    <WixVariable Id="WixUILicenseRtf" Value="$(ConfigDir)\License.rtf" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Set up HTTPS for the web page now (nginx and a certificate from your step-ca)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="0" />
+    <CustomAction
+        Id="AskHttps"
+        Directory="INSTALLFOLDER"
+        ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]https-setup.ps1&quot; ask"
+        Return="asyncNoWait" />
+    <UI>
+      <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="AskHttps" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of DgDev.PrintServer is already installed." />
     <MediaTemplate EmbedCab="yes" />

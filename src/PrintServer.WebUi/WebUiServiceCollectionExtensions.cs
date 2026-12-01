@@ -44,6 +44,7 @@ public static class WebUiServiceCollectionExtensions
         services.AddScoped<UiText>();
         services.AddScoped<QueueView>();
         services.AddScoped<WebUiActions>();
+        services.AddScoped<UserAdministration>();
 
         services.AddSingleton<NetworkAccess>();
         services.AddSingleton<LoginThrottle>();
