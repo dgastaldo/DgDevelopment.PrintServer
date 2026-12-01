@@ -61,6 +61,18 @@ Il pacchetto installa anche `/usr/bin/printserver`, la [riga di comando](cli.htm
 
 Rimozione: `sudo apt remove dgdev.printserver` ferma il servizio e toglie i file; la configurazione, il database della coda e la cartella di ingresso restano (anche con `purge`), così non si perdono dati. Usa il pacchetto **oppure** `install-service.sh`/`update.sh`, non entrambi: usano gli stessi percorsi.
 
+### Pacchetto .rpm
+
+Per Fedora, RHEL, Rocky, AlmaLinux e openSUSE ogni release pubblica `dgdev.printserver-<versione>-1.x86_64.rpm` e `.aarch64.rpm`. Fa le stesse cose del `.deb` (binario in `/opt/printserver/current`, unit in `/usr/lib/systemd/system`, utente `printserver`, `/var/printserver/inbox`, `/usr/bin/printserver`, servizio abilitato e avviato) e conserva `/etc/printserver/appsettings.json` negli aggiornamenti.
+
+```bash
+sudo dnf install ./dgdev.printserver-1.10.0-1.x86_64.rpm
+```
+
+L'`.rpm` fa le stesse domande del `.deb`, ma in un altro modo: se l'installazione gira su un terminale (`sudo dnf install ./…rpm`) chiede, alla fine, se configurare HTTPS e poi il nome, l'indirizzo della step-ca, l'impronta e il provisioner. Per le installazioni senza terminale (script, `dnf -y` da automazione) compila prima `/etc/printserver/https.conf` (`ENABLED=yes`, `HOSTNAME`, `CA_URL`, `FINGERPRINT`, `PROVISIONER`): il pacchetto lo legge dopo l'installazione e, con `ENABLED=yes`, configura HTTPS con quelle risposte. Con `PRINTSERVER_NONINTERACTIVE=1` non chiede nulla. Le domande si possono fare anche dopo con `sudo printserver https ask` (vedi [pagina web](webui.html)). `nginx` è raccomandato; `step-cli` non è nei repository di Fedora, installalo da smallstep.
+
+Rimozione: `sudo dnf remove dgdev.printserver` ferma il servizio, toglie il sito nginx e il timer di rinnovo e conserva la configurazione, il database della coda e la cartella di ingresso. La CI lo installa e lo rimuove in un container Fedora; il servizio vero e proprio (systemd) non è stato provato su una Fedora reale.
+
 ## macOS (launchd)
 
 ```bash

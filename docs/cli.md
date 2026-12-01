@@ -6,7 +6,7 @@ Lo stesso binario del servizio (`PrintServer.Host`) è anche una riga di comando
 
 | Sistema | Come eseguirla |
 |---|---|
-| Linux, con il pacchetto `.deb` | `sudo printserver <comando>` (`/usr/bin/printserver` esegue il binario come utente `printserver`) |
+| Linux, con il pacchetto `.deb` o `.rpm` | `sudo printserver <comando>` (`/usr/bin/printserver` esegue il binario come utente `printserver`) |
 | Linux, altre installazioni | `sudo -u printserver env HOME=/var/lib/printserver /opt/printserver/current/PrintServer.Host <comando>` |
 | macOS | `sudo /opt/printserver/current/PrintServer.Host <comando>` |
 | Windows | da PowerShell come amministratore: `& "C:\Program Files\PrintServer\PrintServer.Host.exe" <comando>` |
@@ -24,7 +24,7 @@ Gli esempi qui sotto usano `printserver`.
 | `cancel <id>` | Annulla un lavoro non finito; se è già alla stampante viene tolto anche da lì. |
 | `continue <id>` | Per un lavoro in `awaiting-flip`: stampa i retri dopo il capovolgimento dei fogli. |
 | `user <comando>` | Gli utenti della pagina web: `create`, `reset`, `list`, `disable`, `enable`, `delete` (vedi [pagina web](webui.html)). |
-| `https setup\|renew\|status\|remove` | Solo con il pacchetto `.deb`: HTTPS per la pagina web con nginx e un certificato da step-ca (vedi [pagina web](webui.html)). Gira come root, non come utente del servizio. |
+| `https setup\|renew\|status\|remove` | Solo con il pacchetto `.deb` o `.rpm`: HTTPS per la pagina web con nginx e un certificato da step-ca (vedi [pagina web](webui.html)). Gira come root, non come utente del servizio. |
 | `version`, `help` | La versione e l'elenco dei comandi. |
 
 Un **id** è l'identificativo del lavoro (come lo mostra `job`) oppure solo i suoi primi caratteri: almeno 4, come li stampa `queue`. Se più lavori iniziano con gli stessi caratteri il comando lo dice e non fa niente.

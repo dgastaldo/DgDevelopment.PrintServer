@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.11.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.10.0...server-v1.11.0) (2026-12-01)
+
+
+### Features
+
+* an .rpm package for Fedora, RHEL and derivatives ([e419400](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/e419400f5373c9222010d777a4314fd8c6396bbd))
+* an .rpm package for Fedora, RHEL and derivatives ([5769da3](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/5769da3b93eb803d1c48acf73d3262dc55503dd2))
+* ask the HTTPS questions in the .rpm, the macOS .pkg and the Windows MSI ([e4c19c9](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/e4c19c92b1b37d154dd152dfe025b148f4fba53a))
+* ask the HTTPS questions in the .rpm, the macOS .pkg and the Windows MSI ([385def2](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/385def2aa164ed167b6271188b01557b2a6d7a0f))
+* HTTPS with nginx for Windows and a step-ca certificate ([17cc11a](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/17cc11a8f201b6c367294a3b7ad6c447601d4069))
+* HTTPS with nginx for Windows and a step-ca certificate ([87b061d](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/87b061ddd047f144c3976456525874ef00d8476f))
+
+
+### Bug Fixes
+
+* ask the HTTPS questions of the .deb at priority high ([102d6f9](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/102d6f92fc5f4a7f86214fc6d53e1cfa9232a07c))
+* ask the HTTPS questions of the .deb at priority high ([f1f3365](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/f1f3365cdefd13452ad5a2e70e678d30525a3335))
+
 ## [1.10.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.9.0...server-v1.10.0) (2026-11-30)
 
 

@@ -1,7 +1,7 @@
 name: _build-binaries
 
 # Reusable: builds the self-contained single-file PrintServer.Host binary for every supported
-# platform and the installers made from it (.deb for Linux, .msi for Windows, .pkg for macOS), and uploads one archive or package per
+# platform and the installers made from it (.deb and .rpm for Linux, .msi for Windows, .pkg for macOS), and uploads one archive or package per
 # platform plus a combined SHA256SUMS file as the "binaries" artifact. Called by 06-deploy-personal.yml,
 # 08-release-integration.yml and 09-publish-binaries.yml. It can also be run by hand (Actions > Run
 # workflow) to build the packages of a branch or tag without publishing anything.
@@ -53,7 +53,7 @@ jobs:
           mkdir -p dist
           if [ "${{ matrix.rid }}" = "win-x64" ]; then
             # The service installer travels with the binary: unzip into C:\ProgramData\PrintServer\current and run it.
-            cp deploy/service/install-service.ps1 "out/printserver-${{ matrix.rid }}/"
+            cp deploy/service/install-service.ps1 deploy/service/https-setup.ps1 "out/printserver-${{ matrix.rid }}/"
             cp deploy/packaging/windows/appsettings.json "out/printserver-${{ matrix.rid }}/appsettings.example.json"
             (cd out && zip -qr "../dist/printserver-${{ matrix.rid }}.zip" "printserver-${{ matrix.rid }}")
           else
@@ -94,6 +94,57 @@ jobs:
         with:
           name: binary-deb-${{ matrix.rid }}
           path: packages/*.deb
+
+  rpm:
+    name: rpm (${{ matrix.rid }})
+    runs-on: ubuntu-latest
+    needs: publish
+    strategy:
+      fail-fast: true
+      matrix:
+        rid: [linux-x64, linux-arm64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: binary-${{ matrix.rid }}
+          path: dist
+
+      - name: Build the .rpm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm
+          mkdir publish
+          tar -xzf "dist/printserver-${{ matrix.rid }}.tar.gz" -C publish --strip-components=1
+          VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/PrintServer.Host/PrintServer.Host.csproj | head -1)"
+          deploy/packaging/rpm/build-rpm.sh publish "$VERSION" "${{ matrix.rid }}" packages
+
+      # The runner is x64: only that package can be installed here, in a Fedora container (no systemd there, so the service is not started).
+      - name: Install, run the command line and uninstall in Fedora
+        if: matrix.rid == 'linux-x64'
+        run: |
+          docker run --rm -v "$PWD/packages:/packages:ro" fedora:latest sh -ec '
+            dnf install -y /packages/*.rpm
+            getent passwd printserver
+            test -x /opt/printserver/current/PrintServer.Host
+            test -f /etc/printserver/appsettings.json
+            test -f /etc/printserver/https.conf
+            test -x /usr/lib/printserver/https-setup
+            test -d /var/printserver/inbox
+            printserver version
+            rpm -e dgdev.printserver
+            test ! -e /opt/printserver
+            test ! -e /usr/bin/printserver
+            test -f /etc/printserver/appsettings.json
+          '
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-rpm-${{ matrix.rid }}
+          path: packages/*.rpm
 
   msi:
     name: msi (win-x64)
@@ -139,6 +190,12 @@ jobs:
           foreach ($path in 'C:\Program Files\PrintServer\PrintServer.Host.exe', 'C:\ProgramData\PrintServer\appsettings.json', 'C:\ProgramData\PrintServer\inbox') {
             if (-not (Test-Path $path)) { throw "$path is missing after the install" }
           }
+          $https = 'C:\Program Files\PrintServer\https-setup.ps1'
+          if (-not (Test-Path $https)) { throw "$https is missing after the install" }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $https setup -Hostname 'bad host' -CaUrl 'http://x' -Fingerprint 'zz'
+          if ($LASTEXITCODE -ne 2) { throw "https-setup.ps1 should refuse bad input with exit code 2, not $LASTEXITCODE" }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $https status
+          if ($LASTEXITCODE -ne 1) { throw "https-setup.ps1 status should say that HTTPS is not set up (exit code 1), not $LASTEXITCODE" }
           $uninstall = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /l*v uninstall.log" -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "Uninstall failed with exit code $($uninstall.ExitCode)" }
           if (Get-Service PrintServer -ErrorAction SilentlyContinue) { throw 'The service is still registered after the uninstall' }
@@ -210,7 +267,7 @@ jobs:
 
   checksums:
     runs-on: ubuntu-latest
-    needs: [publish, deb, msi, pkg]
+    needs: [publish, deb, rpm, msi, pkg]
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -219,7 +276,7 @@ jobs:
           merge-multiple: true
 
       - name: Compute SHA256SUMS
-        run: cd dist && sha256sum printserver-* dgdev.printserver_* DgDev.PrintServer-* > SHA256SUMS
+        run: cd dist && sha256sum printserver-* dgdev.printserver_* dgdev.printserver-* DgDev.PrintServer-* > SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         with:
