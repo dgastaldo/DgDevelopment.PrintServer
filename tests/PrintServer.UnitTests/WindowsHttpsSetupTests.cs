@@ -133,4 +133,29 @@ public sealed class WindowsHttpsSetupTests
         Assert.DoesNotContain("Exclude Files=\"$(SourceDir)\\https-setup.ps1\"", wxs, StringComparison.Ordinal);
         Assert.Contains("deploy/service/https-setup.ps1", workflow, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task TheMsiWizardEndsWithABoxThatOpensTheQuestionsAndTheLicenseIsThere()
+    {
+        var wxs = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/packaging/windows/PrintServer.wxs"));
+        var workflow = await File.ReadAllTextAsync(Path.Combine(Root(), ".github/workflows/_build-binaries.yml"));
+        var license = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/packaging/windows/License.rtf"));
+
+        Assert.Contains("WixUI_InstallDir", wxs, StringComparison.Ordinal);
+        Assert.Contains("WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed", wxs, StringComparison.Ordinal);
+        Assert.Contains("https-setup.ps1&quot; ask", wxs, StringComparison.Ordinal);
+        Assert.Contains("WixUILicenseRtf", wxs, StringComparison.Ordinal);
+        Assert.StartsWith("{\\rtf1", license, StringComparison.Ordinal);
+        Assert.Contains("-ext WixToolset.UI.wixext", workflow, StringComparison.Ordinal);
+        Assert.Contains("wix extension add -g WixToolset.UI.wixext", workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheScriptAsksForAdministratorRightsInsteadOfRefusingOnAConsole()
+    {
+        var script = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/service/https-setup.ps1"));
+
+        Assert.Contains("Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Verb RunAs", script, StringComparison.Ordinal);
+        Assert.Contains("[switch]$Elevated", script, StringComparison.Ordinal);
+    }
 }
