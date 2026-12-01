@@ -48,7 +48,7 @@ $FirewallRule = 'PrintServer HTTPS (nginx)'
 $ServiceName = 'PrintServer'
 $ExpiresIn = '33%'
 
-function Write-Info([string]$Text) { Write-Host $Text }
+function Show-Info([string]$Text) { Write-Host $Text }
 
 function Stop-Setup([string]$Text, [int]$Code = 1) {
     [Console]::Error.WriteLine("printserver https: $Text")
@@ -255,7 +255,7 @@ function Register-RenewTask {
 function Set-ServiceEnvironment {
     $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName"
     if (-not (Test-Path -LiteralPath $key)) {
-        Write-Info "The service $ServiceName is not installed: set ASPNETCORE_FORWARDEDHEADERS_ENABLED=true and WebUi__LocalLogin=true for it by hand."
+        Show-Info "The service $ServiceName is not installed: set ASPNETCORE_FORWARDEDHEADERS_ENABLED=true and WebUi__LocalLogin=true for it by hand."
         return
     }
     $current = @((Get-ItemProperty -LiteralPath $key -Name Environment -ErrorAction SilentlyContinue).Environment) | Where-Object { $_ }
@@ -314,16 +314,16 @@ function Invoke-Setup {
     Initialize-NginxFolders
     $values | ConvertTo-Json | Set-Content -LiteralPath $Settings -Encoding Ascii
 
-    Write-Info "Trusting the CA $CaUrl"
+    Show-Info "Trusting the CA $CaUrl"
     $env:STEPPATH = $StepHome
     if ((Invoke-Native $step @('ca', 'bootstrap', '--ca-url', $CaUrl, '--fingerprint', $fingerprintValue, '--force')) -ne 0) { Stop-Setup 'the CA could not be trusted (check the address and the fingerprint).' }
 
     Register-NginxTask $nginx
     $good = Test-CertificateGood $step
     if ($good) {
-        Write-Info "The certificate for $Hostname is still good: not asking for a new one."
+        Show-Info "The certificate for $Hostname is still good: not asking for a new one."
     } else {
-        Write-Info "Asking the CA for a certificate for $Hostname (ACME, through nginx on port 80)"
+        Show-Info "Asking the CA for a certificate for $Hostname (ACME, through nginx on port 80)"
         Write-NginxConfiguration 'http' $values
         if (-not (Update-Nginx $nginx)) { Restore-NginxConfiguration; Stop-Setup 'nginx does not accept the temporary configuration (nginx -t).' }
         if (-not (Request-Certificate $step $values)) { Stop-Setup "the CA did not issue the certificate. It must reach this computer on port 80 by the name $Hostname." }
@@ -342,10 +342,10 @@ function Invoke-Setup {
     if (-not (Get-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyContinue)) {
         New-NetFirewallRule -DisplayName $FirewallRule -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80, 443 -Program $nginx -Profile Domain, Private | Out-Null
     }
-    Write-Info ''
-    Write-Info "HTTPS is ready: https://$Hostname/"
-    Write-Info "The certificate is renewed by itself (scheduled task '$RenewTask'). Ports 80 and 443 are open on the private and domain networks."
-    Write-Info 'Sign-in is required: create the first user with  & "C:\Program Files\PrintServer\PrintServer.Host.exe" user create <name> --superadmin'
+    Show-Info ''
+    Show-Info "HTTPS is ready: https://$Hostname/"
+    Show-Info "The certificate is renewed by itself (scheduled task '$RenewTask'). Ports 80 and 443 are open on the private and domain networks."
+    Show-Info 'Sign-in is required: create the first user with  & "C:\Program Files\PrintServer\PrintServer.Host.exe" user create <name> --superadmin'
 }
 
 function Invoke-Renew {
@@ -355,27 +355,27 @@ function Invoke-Renew {
     if (-not $nginx) { Stop-Setup 'nginx.exe not found.' }
     if (-not $step) { Stop-Setup 'step not found.' }
     if (Test-CertificateGood $step) {
-        Write-Info "The certificate for $($values.Hostname) does not need to be renewed yet."
+        Show-Info "The certificate for $($values.Hostname) does not need to be renewed yet."
         return
     }
-    Write-Info "Renewing the certificate for $($values.Hostname)"
+    Show-Info "Renewing the certificate for $($values.Hostname)"
     if (-not (Request-Certificate $step $values)) { Stop-Setup 'the CA did not renew the certificate.' }
     if (-not (Update-Nginx $nginx)) { Stop-Setup 'nginx does not accept the configuration after the renewal (nginx -t).' }
-    Write-Info 'Renewed.'
+    Show-Info 'Renewed.'
 }
 
 function Invoke-Status {
     $values = Read-Settings
-    Write-Info "Host name:    $($values.Hostname)"
-    Write-Info "CA:           $($values.CaUrl)"
-    Write-Info "Provisioner:  $($values.Provisioner)"
-    Write-Info "Service:      $($values.Upstream)"
-    Write-Info "nginx:        $(if (Test-NginxRunning) { 'running' } else { 'not running' })"
+    Show-Info "Host name:    $($values.Hostname)"
+    Show-Info "CA:           $($values.CaUrl)"
+    Show-Info "Provisioner:  $($values.Provisioner)"
+    Show-Info "Service:      $($values.Upstream)"
+    Show-Info "nginx:        $(if (Test-NginxRunning) { 'running' } else { 'not running' })"
     $step = Find-Step $StepPath
     if ($step -and (Test-Path -LiteralPath $Certificate)) {
         & $step certificate inspect $Certificate --short
     } else {
-        Write-Info 'Certificate:  none yet'
+        Show-Info 'Certificate:  none yet'
     }
 }
 
@@ -392,7 +392,7 @@ function Invoke-Remove {
         Remove-Item -LiteralPath $StepHome, $TlsDir, $NginxPrefix, $Settings -Recurse -Force -ErrorAction SilentlyContinue
     }
     $suffix = if ($Purge) { ' (certificate and CA included)' } else { '' }
-    Write-Info "The HTTPS configuration is removed$suffix."
+    Show-Info "The HTTPS configuration is removed$suffix."
 }
 
 # Dot-sourcing this file (the tests do) only defines the functions.
