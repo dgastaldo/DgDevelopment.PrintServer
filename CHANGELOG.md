@@ -6,18 +6,10 @@
 ### Features
 
 * notifications by webhook and email ([40d8cec](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/40d8cec4c1c620a71ff565cb71ec06a96e8bc9a2))
-* notifications by webhook and email ([9b7c5b8](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/9b7c5b8eb5f9a5798ce3d5aa27716a90d20bae32))
 * remember and manage the users of Identity in PrintServer ([57b97fb](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/57b97fb4719a6deeb1fc542ee032e00999a6cce2))
-* remember and manage the users of Identity in PrintServer ([143534a](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/143534a0403530ffaf302c8c6c87cd92df466001))
 * show when the HTTPS certificate ends in the status page and the command line ([82f8408](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/82f8408366eca01b2f0fe349ca0bc3c1a9d9faee))
-* show when the HTTPS certificate ends in the status page and the command line ([9e6d4c0](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/9e6d4c0746c74af93da44ab03f302ba7cf7c0e93))
 * the printserver command on macOS and Windows ([778ac55](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/778ac55274f30e54ffaf5ae213755b13fd508222))
-* the printserver command on macOS and Windows ([ca32938](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/ca32938c7a33ffcc161f042b23c7672c023c8478))
 
-
-### Bug Fixes
-
-* always encrypt the email connection and group the sources of the notification service ([05098f2](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/05098f24e078e7c36486242689246c907f6f52fd))
 
 ## [1.12.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.11.0...server-v1.12.0) (2026-12-01)
 
