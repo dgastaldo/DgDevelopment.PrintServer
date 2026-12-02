@@ -104,6 +104,7 @@ public sealed class HttpsSetupTests : IDisposable
 
         info.Environment["PATH"] = Path.Combine(_directory, "bin") + ":/usr/bin:/bin";
         info.Environment["PRINTSERVER_HTTPS_ROOT"] = Root;
+        info.Environment["PRINTSERVER_HTTPS_TTY"] = Path.Combine(_directory, "no-terminal");
         info.Environment["STUB_LOG"] = Log;
         info.Environment["STUB_COUNTER"] = Path.Combine(_directory, "counter");
         foreach (var (key, value) in environment)
@@ -122,6 +123,147 @@ public sealed class HttpsSetupTests : IDisposable
         ["setup", "--hostname", "printserver.lan", "--ca-url", "https://ca.lan:9000", "--fingerprint", Fingerprint, .. extra];
 
     private string Calls => File.Exists(Log) ? File.ReadAllText(Log) : string.Empty;
+
+    private string Answers(string text)
+    {
+        var path = Path.Combine(_directory, "answers");
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    [Fact]
+    public async Task AskPutsTheQuestionsToTheTerminalAndSetsUpWithTheAnswers()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        Stubs();
+
+        var (code, output, error) = await RunAsync(["ask"], ("PRINTSERVER_HTTPS_TTY", Answers($"y\nprintserver.lan\nhttps://ca.lan:9000\n{Fingerprint}\n\n")));
+
+        Assert.True(code == 0, error);
+        Assert.Contains("Set up HTTPS for the PrintServer page now", error, StringComparison.Ordinal);
+        Assert.Contains("HTTPS is ready: https://printserver.lan/", output, StringComparison.Ordinal);
+        Assert.Contains("--provisioner acme", Calls, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AskDoesNothingWhenTheAnswerIsNo()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        Stubs();
+
+        var (code, output, _) = await RunAsync(["ask"], ("PRINTSERVER_HTTPS_TTY", Answers("n\n")));
+
+        Assert.Equal(0, code);
+        Assert.Contains("HTTPS skipped", output, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, Calls);
+        Assert.False(File.Exists(Site));
+    }
+
+    [Fact]
+    public async Task AskWithoutATerminalSaysSo()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        var (code, _, error) = await RunAsync(["ask"]);
+
+        Assert.Equal(2, code);
+        Assert.Contains("no terminal", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SetupWithoutOptionsOnATerminalAsksTheQuestions()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        var (code, output, _) = await RunAsync(["setup"], ("PRINTSERVER_HTTPS_TTY", Answers("n\n")));
+
+        Assert.Equal(0, code);
+        Assert.Contains("HTTPS skipped", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AutoUsesTheAnswersFileWhenItSaysEnabled()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        Stubs();
+        Directory.CreateDirectory(Path.GetDirectoryName(Settings)!);
+        await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(Settings)!, "https.conf"), $"ENABLED=yes\nHOSTNAME=printserver.lan\nCA_URL=https://ca.lan:9000\nFINGERPRINT={Fingerprint}\nPROVISIONER=acme\n");
+
+        var (code, output, error) = await RunAsync(["auto"]);
+
+        Assert.True(code == 0, error);
+        Assert.Contains("HTTPS is ready: https://printserver.lan/", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AutoAsksOnATerminalWhenTheAnswersFileDoesNotSayEnabled()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Settings)!);
+        await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(Settings)!, "https.conf"), "ENABLED=no\n");
+
+        var (code, output, _) = await RunAsync(["auto"], ("PRINTSERVER_HTTPS_TTY", Answers("n\n")));
+
+        Assert.Equal(0, code);
+        Assert.Contains("HTTPS skipped", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AutoLeavesAnExistingSetupAlone()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Settings)!);
+        await File.WriteAllTextAsync(Settings, "HOSTNAME_VALUE='printserver.lan'\n");
+
+        var (code, output, _) = await RunAsync(["auto"], ("PRINTSERVER_HTTPS_TTY", Answers("y\n")));
+
+        Assert.Equal(0, code);
+        Assert.Contains("already set up", output, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, Calls);
+    }
+
+    [Fact]
+    public async Task AutoOnlyGivesAHintWithoutATerminalOrWhenItIsTurnedOff()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        var (withoutTerminal, output, _) = await RunAsync(["auto"]);
+        var (turnedOff, hint, _) = await RunAsync(["auto"], ("PRINTSERVER_HTTPS_TTY", Answers("y\n")), ("PRINTSERVER_NONINTERACTIVE", "1"));
+
+        Assert.Equal(0, withoutTerminal);
+        Assert.Contains("HTTPS is not set up", output, StringComparison.Ordinal);
+        Assert.Equal(0, turnedOff);
+        Assert.Contains("HTTPS is not set up", hint, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task SetupTrustsTheCaGetsTheCertificateAndWritesTheNginxSite()

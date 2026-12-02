@@ -108,4 +108,35 @@
   <data name="Error.AccessDenied.Title" xml:space="preserve"><value>Accesso negato</value></data>
   <data name="Error.AccessDenied.Text" xml:space="preserve"><value>Il tuo utente non ha il permesso per questa pagina.</value></data>
   <data name="Error.NotFound" xml:space="preserve"><value>Pagina non trovata</value></data>
+  <data name="Nav.Users" xml:space="preserve"><value>Utenti</value></data>
+  <data name="Users.Title" xml:space="preserve"><value>Utenti</value></data>
+  <data name="Users.Unavailable" xml:space="preserve"><value>Gli utenti si gestiscono qui solo con l'accesso locale attivo (WebUi:LocalLogin).</value></data>
+  <data name="Users.Create" xml:space="preserve"><value>Nuovo utente</value></data>
+  <data name="Users.CreateButton" xml:space="preserve"><value>Crea</value></data>
+  <data name="Users.Name" xml:space="preserve"><value>Nome</value></data>
+  <data name="Users.Permissions" xml:space="preserve"><value>Permessi</value></data>
+  <data name="Users.State" xml:space="preserve"><value>Stato</value></data>
+  <data name="Users.LastLogin" xml:space="preserve"><value>Ultimo accesso</value></data>
+  <data name="Users.Never" xml:space="preserve"><value>mai</value></data>
+  <data name="Users.Perm.View" xml:space="preserve"><value>vedere</value></data>
+  <data name="Users.Perm.Manage" xml:space="preserve"><value>gestire</value></data>
+  <data name="Users.Perm.Add" xml:space="preserve"><value>aggiungere</value></data>
+  <data name="Users.Perm.Admin" xml:space="preserve"><value>amministrare</value></data>
+  <data name="Users.Active" xml:space="preserve"><value>attivo</value></data>
+  <data name="Users.Disabled" xml:space="preserve"><value>disattivato</value></data>
+  <data name="Users.Locked" xml:space="preserve"><value>bloccato</value></data>
+  <data name="Users.Reset" xml:space="preserve"><value>Nuova passphrase</value></data>
+  <data name="Users.Enable" xml:space="preserve"><value>Attiva</value></data>
+  <data name="Users.Disable" xml:space="preserve"><value>Disattiva</value></data>
+  <data name="Users.Delete" xml:space="preserve"><value>Elimina</value></data>
+  <data name="Users.ConfirmDelete" xml:space="preserve"><value>Sì, elimina</value></data>
+  <data name="Users.Cancel" xml:space="preserve"><value>Annulla</value></data>
+  <data name="Users.Created" xml:space="preserve"><value>Utente {0} creato. Passphrase:</value></data>
+  <data name="Users.ResetDone" xml:space="preserve"><value>Nuova passphrase per {0}:</value></data>
+  <data name="Users.Nato" xml:space="preserve"><value>In alfabeto NATO:</value></data>
+  <data name="Users.Once" xml:space="preserve"><value>Scrivila adesso: viene mostrata una volta sola e non si può recuperare (usa Nuova passphrase per un'altra).</value></data>
+  <data name="Users.Error.Invalid" xml:space="preserve"><value>Il nome può avere lettere, cifre e . _ - @ (fino a 64 caratteri) e l'utente deve avere almeno un permesso.</value></data>
+  <data name="Users.Error.Exists" xml:space="preserve"><value>Esiste già un utente con quel nome.</value></data>
+  <data name="Users.Error.NotFound" xml:space="preserve"><value>L'utente non esiste.</value></data>
+  <data name="Users.Error.LastAdmin" xml:space="preserve"><value>Non resterebbe nessun amministratore attivo: rendi prima amministratore un altro utente.</value></data>
 </root>
