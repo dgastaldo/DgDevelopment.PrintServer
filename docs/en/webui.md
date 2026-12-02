@@ -40,13 +40,14 @@ The secret does not belong in the versioned configuration file: put it in the ma
 
 1. A **confidential** client for PrintServer, with its secret, on a platform that puts permissions in the token (`IdentityManaged`).
 2. The return addresses: `https://<host>/signin-oidc` and, for sign-out, `https://<host>/signout-callback-oidc`.
-3. The three permissions (names can be changed, see below) to assign to users, roles or groups:
+3. The permissions (names can be changed, see below) to assign to users, roles or groups:
 
 | Permission | Default | What it allows |
 |---|---|---|
 | View | `printserver.view` | Enter and see status, list and detail |
 | Manage | `printserver.manage` | Retry and cancel jobs |
 | Add | `printserver.add` | Add files from the page |
+| Admin | `printserver.admin` | The Users page, to manage the local users (only with `LocalLogin`; users of Identity are managed in Identity) |
 
 Any one of the three is enough to enter the page; every action requires its own permission (even if someone tries to call it without the button). Assign `view` together with the others.
 
