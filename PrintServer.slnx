@@ -4,6 +4,7 @@
     <Project Path="src/PrintServer.Conversion/PrintServer.Conversion.csproj" />
     <Project Path="src/PrintServer.Core/PrintServer.Core.csproj" />
     <Project Path="src/PrintServer.Host/PrintServer.Host.csproj" />
+    <Project Path="src/PrintServer.Notifications/PrintServer.Notifications.csproj" />
     <Project Path="src/PrintServer.Queue/PrintServer.Queue.csproj" />
     <Project Path="src/PrintServer.Watching/PrintServer.Watching.csproj" />
     <Project Path="src/PrintServer.WebUi/PrintServer.WebUi.csproj" />

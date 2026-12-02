@@ -244,6 +244,21 @@ namespace PrintServer.Queue.Migrations
 
                     b.ToTable("jobs", (string)null);
                 });
+
+            modelBuilder.Entity("PrintServer.Queue.SentNotificationEntity", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("key");
+
+                    b.Property<long>("SentAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sent_at");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("sent_notifications", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }

@@ -27,6 +27,7 @@ The examples below use `printserver`.
 | `continue <id>` | For a job in `awaiting-flip`: prints the back pages after the paper was flipped. |
 | `user <command>` | Users of the web page: `create`, `reset`, `list`, `disable`, `enable`, `delete`; and `identity list\|block\|unblock\|permissions\|forget` for the users that signed in through Identity (see [web page](webui.html)). |
 | `https setup\|renew\|status\|remove` | Only with the `.deb` or `.rpm` package: HTTPS for the web page with nginx and a certificate from step-ca (see [web page](webui.html)). It runs as root, not as the service user. |
+| `notify test` | Sends a test message through the webhook and the email of the section `Notifications` (see [notifications](notifications.html)). |
 | `version`, `help` | The version and the list of commands. |
 
 An **id** is the identifier of the job (as `job` shows it) or just its first characters: at least 4, as `queue` prints them. If more jobs start with the same characters the command says so and does nothing.
