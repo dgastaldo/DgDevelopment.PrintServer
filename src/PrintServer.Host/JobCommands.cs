@@ -128,19 +128,35 @@ internal static class JobCommands
             await output.WriteLineAsync($"  {printer.Name}{(printer.IsDefault ? " (default)" : string.Empty)}: {printer.Availability}, duplex: {Describe(printer.Duplex)}{issues}").ConfigureAwait(false);
         }
 
-        if (certificate is not null)
+        await WriteCertificateAsync(certificate, now, output).ConfigureAwait(false);
+        return 0;
+    }
+
+    private static async Task WriteCertificateAsync(HttpsCertificateStatus? certificate, DateTimeOffset now, TextWriter output)
+    {
+        if (certificate is null)
         {
-            await output.WriteLineAsync("HTTPS certificate").ConfigureAwait(false);
-            var ends = certificate.NotAfter.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            var line = certificate.IsExpired(now)
-                ? $"  EXPIRED on {ends}: run 'printserver https renew'"
-                : certificate.EndsSoon(now)
-                    ? $"  ends on {ends} ({certificate.DaysLeft(now)} days): the renewal did not work, check 'printserver https status'"
-                    : $"  valid until {ends} ({certificate.DaysLeft(now)} days)";
-            await output.WriteLineAsync(line).ConfigureAwait(false);
+            return;
         }
 
-        return 0;
+        await output.WriteLineAsync("HTTPS certificate").ConfigureAwait(false);
+        await output.WriteLineAsync("  " + DescribeCertificate(certificate, now)).ConfigureAwait(false);
+    }
+
+    private static string DescribeCertificate(HttpsCertificateStatus certificate, DateTimeOffset now)
+    {
+        var ends = certificate.NotAfter.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (certificate.IsExpired(now))
+        {
+            return $"EXPIRED on {ends}: run 'printserver https renew'";
+        }
+
+        if (certificate.EndsSoon(now))
+        {
+            return $"ends on {ends} ({certificate.DaysLeft(now)} days): the renewal did not work, check 'printserver https status'";
+        }
+
+        return $"valid until {ends} ({certificate.DaysLeft(now)} days)";
     }
 
     private static async Task<int> QueueAsync(JobCommandServices services, Options options, TextWriter output, TextWriter error, CancellationToken ct)

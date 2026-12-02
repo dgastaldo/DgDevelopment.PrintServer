@@ -22,10 +22,17 @@ public static class HttpsCertificate
     /// <summary>Where <c>https-setup</c> puts the certificate on this system.</summary>
     public static string DefaultPath()
     {
-        var folder = OperatingSystem.IsWindows()
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PrintServer")
-            : OperatingSystem.IsMacOS() ? "/Library/Application Support/PrintServer" : "/etc/printserver";
-        return Path.Combine(folder, "tls", "printserver.crt");
+        return Path.Combine(ConfigurationFolder(), "tls", "printserver.crt");
+    }
+
+    private static string ConfigurationFolder()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PrintServer");
+        }
+
+        return OperatingSystem.IsMacOS() ? "/Library/Application Support/PrintServer" : "/etc/printserver";
     }
 
     /// <summary>The certificate in the file, or null when there is none (HTTPS is not set up) or the file cannot be read.</summary>
