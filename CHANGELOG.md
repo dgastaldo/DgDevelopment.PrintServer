@@ -1,16 +1,5 @@
 # Changelog
 
-## [1.13.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.12.0...server-v1.13.0) (2026-12-02)
-
-
-### Features
-
-* notifications by webhook and email ([40d8cec](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/40d8cec4c1c620a71ff565cb71ec06a96e8bc9a2))
-* remember and manage the users of Identity in PrintServer ([57b97fb](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/57b97fb4719a6deeb1fc542ee032e00999a6cce2))
-* show when the HTTPS certificate ends in the status page and the command line ([82f8408](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/82f8408366eca01b2f0fe349ca0bc3c1a9d9faee))
-* the printserver command on macOS and Windows ([778ac55](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/778ac55274f30e54ffaf5ae213755b13fd508222))
-
-
 ## [1.12.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.11.0...server-v1.12.0) (2026-12-01)
 
 
