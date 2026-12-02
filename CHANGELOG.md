@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.12.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.11.0...server-v1.12.0) (2026-12-01)
+
+
+### Features
+
+* a page to manage the local users as an administrator ([436926d](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/436926dbd4c14e6676c111d453c06e5f099ec3b1))
+* a page to manage the local users as an administrator ([9107a02](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/9107a02b0692dde9fd4de72da9531b22d28091e9))
+* a wizard for the Windows MSI with a box to set up HTTPS ([8b2d165](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/8b2d165a52453650cd7a2f0b9b222e351c49be58))
+* a wizard for the Windows MSI with a box to set up HTTPS ([04be645](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/04be645a2b89df63686ec3c76a44940e8195bd2d))
+
+
+### Bug Fixes
+
+* check the user argument of the Users page model ([a542a2d](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/a542a2d4868d05aa4df83c73d9c29a607c0bb614))
+* keep the configuration of the .rpm when the package is removed ([0b5ea6d](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/0b5ea6d12c1c091ef1b0afb7283c42f2b677ceb0))
+* keep the configuration of the .rpm when the package is removed ([c88d145](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/c88d14594d5bddb53d05866cd77455fdba4fbf7f))
+
+## [1.11.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.10.0...server-v1.11.0) (2026-12-01)
+
+
+### Features
+
+* an .rpm package for Fedora, RHEL and derivatives ([e419400](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/e419400f5373c9222010d777a4314fd8c6396bbd))
+* an .rpm package for Fedora, RHEL and derivatives ([5769da3](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/5769da3b93eb803d1c48acf73d3262dc55503dd2))
+* ask the HTTPS questions in the .rpm, the macOS .pkg and the Windows MSI ([e4c19c9](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/e4c19c92b1b37d154dd152dfe025b148f4fba53a))
+* ask the HTTPS questions in the .rpm, the macOS .pkg and the Windows MSI ([385def2](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/385def2aa164ed167b6271188b01557b2a6d7a0f))
+* HTTPS with nginx for Windows and a step-ca certificate ([17cc11a](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/17cc11a8f201b6c367294a3b7ad6c447601d4069))
+* HTTPS with nginx for Windows and a step-ca certificate ([87b061d](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/87b061ddd047f144c3976456525874ef00d8476f))
+
+
+### Bug Fixes
+
+* ask the HTTPS questions of the .deb at priority high ([102d6f9](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/102d6f92fc5f4a7f86214fc6d53e1cfa9232a07c))
+* ask the HTTPS questions of the .deb at priority high ([f1f3365](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/f1f3365cdefd13452ad5a2e70e678d30525a3335))
+
 ## [1.10.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.9.0...server-v1.10.0) (2026-11-30)
 
 

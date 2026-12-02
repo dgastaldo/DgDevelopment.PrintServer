@@ -108,4 +108,35 @@
   <data name="Error.AccessDenied.Title" xml:space="preserve"><value>Access denied</value></data>
   <data name="Error.AccessDenied.Text" xml:space="preserve"><value>Your user does not have permission for this page.</value></data>
   <data name="Error.NotFound" xml:space="preserve"><value>Page not found</value></data>
+  <data name="Nav.Users" xml:space="preserve"><value>Users</value></data>
+  <data name="Users.Title" xml:space="preserve"><value>Users</value></data>
+  <data name="Users.Unavailable" xml:space="preserve"><value>Users are managed here only when local sign-in is on (WebUi:LocalLogin).</value></data>
+  <data name="Users.Create" xml:space="preserve"><value>New user</value></data>
+  <data name="Users.CreateButton" xml:space="preserve"><value>Create</value></data>
+  <data name="Users.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Users.Permissions" xml:space="preserve"><value>Permissions</value></data>
+  <data name="Users.State" xml:space="preserve"><value>State</value></data>
+  <data name="Users.LastLogin" xml:space="preserve"><value>Last sign-in</value></data>
+  <data name="Users.Never" xml:space="preserve"><value>never</value></data>
+  <data name="Users.Perm.View" xml:space="preserve"><value>view</value></data>
+  <data name="Users.Perm.Manage" xml:space="preserve"><value>manage</value></data>
+  <data name="Users.Perm.Add" xml:space="preserve"><value>add</value></data>
+  <data name="Users.Perm.Admin" xml:space="preserve"><value>administer</value></data>
+  <data name="Users.Active" xml:space="preserve"><value>active</value></data>
+  <data name="Users.Disabled" xml:space="preserve"><value>disabled</value></data>
+  <data name="Users.Locked" xml:space="preserve"><value>locked</value></data>
+  <data name="Users.Reset" xml:space="preserve"><value>New passphrase</value></data>
+  <data name="Users.Enable" xml:space="preserve"><value>Enable</value></data>
+  <data name="Users.Disable" xml:space="preserve"><value>Disable</value></data>
+  <data name="Users.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Users.ConfirmDelete" xml:space="preserve"><value>Yes, delete</value></data>
+  <data name="Users.Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Users.Created" xml:space="preserve"><value>User {0} created. Passphrase:</value></data>
+  <data name="Users.ResetDone" xml:space="preserve"><value>New passphrase for {0}:</value></data>
+  <data name="Users.Nato" xml:space="preserve"><value>In the NATO alphabet:</value></data>
+  <data name="Users.Once" xml:space="preserve"><value>Write it down now: it is shown only once and cannot be recovered (use New passphrase for another).</value></data>
+  <data name="Users.Error.Invalid" xml:space="preserve"><value>The name can have letters, digits and . _ - @ (up to 64 characters), and the user needs at least one permission.</value></data>
+  <data name="Users.Error.Exists" xml:space="preserve"><value>A user with that name already exists.</value></data>
+  <data name="Users.Error.NotFound" xml:space="preserve"><value>The user does not exist.</value></data>
+  <data name="Users.Error.LastAdmin" xml:space="preserve"><value>This would leave no enabled administrator: make another user an administrator first.</value></data>
 </root>

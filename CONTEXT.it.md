@@ -61,7 +61,7 @@ Gli stati dei backend sono normalizzati in un `JobStatus` comune (in coda, in st
 
 - Servizio: `AddWindowsService()`, `AddSystemd()`, `launchd` su macOS; file e script in `deploy/service`, descrizione in `docs/service.md`. Gli script del servizio parlano italiano o inglese.
 - `dotnet publish` self-contained single-file: `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`.
-- Installer: `.deb`, `.msi`, `.pkg` e formula Homebrew (`docs/installers.md`); MSI e `.pkg` non sono ancora firmati.
+- Installer: `.deb`, `.rpm`, `.msi`, `.pkg` e formula Homebrew (`docs/installers.md`); MSI e `.pkg` non sono ancora firmati.
 
 ### Punti delicati
 
@@ -108,6 +108,7 @@ Ogni voce è un ramo `feature/*` → `develop`:
 - [x] `local-users` — accesso con una passphrase di 24 caratteri tenuta dal server (anche come 24 parole NATO), utenti da riga di comando, blocco, `WebUi:LocalLogin`
 - [x] `network-access` — pagina raggiungibile solo dalla rete locale (reti del computer o `AllowedNetworks`), login obbligatorio, Continua da ogni computer consentito
 - [x] `cli` — `status`, `queue`, `job`, `retry`, `cancel`, `continue` e `user` dal binario del servizio (`sudo printserver …` con il `.deb`), `--json`
+- [x] `windows-https` — `https-setup.ps1` per Windows (nell'MSI e nello zip): un nginx per Windows privato avviato da un'attività pianificata, un certificato da step-ca, rinnovo giornaliero, ambiente del servizio e firewall; sono testati solo la sintassi, la validazione e la configurazione di nginx (niente provato su un Windows reale).
 - [x] `deb-https` — il `.deb` può configurare nginx e un certificato HTTPS da step-ca (ACME) per la pagina web: domande di apt, `printserver https ...`, timer di rinnovo giornaliero
 
 ## Note per AI / LLM

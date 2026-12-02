@@ -1,11 +1,12 @@
 #!/bin/sh
 # Asks what is needed to set up HTTPS (nginx and step-ca). With a non-interactive install (apt -y) nothing is
-# asked and nothing is set up.
+# asked and nothing is set up. Every question has priority high: Ubuntu installs with the debconf priority "high", which
+# skips the medium and low ones, so the questions would never be shown.
 set -e
 
 . /usr/share/debconf/confmodule
 
-db_input medium printserver/https || true
+db_input high printserver/https || true
 db_go || true
 
 db_get printserver/https
@@ -13,7 +14,7 @@ if [ "${RET}" = "true" ]; then
   db_input high printserver/hostname || true
   db_input high printserver/ca_url || true
   db_input high printserver/ca_fingerprint || true
-  db_input medium printserver/provisioner || true
+  db_input high printserver/provisioner || true
   db_go || true
 fi
 
