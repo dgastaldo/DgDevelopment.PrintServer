@@ -8,8 +8,10 @@ The same binary of the service (`PrintServer.Host`) is also a command line: with
 |---|---|
 | Linux, with the `.deb` or `.rpm` package | `sudo printserver <command>` (`/usr/bin/printserver` runs the binary as the `printserver` user) |
 | Linux, other installs | `sudo -u printserver env HOME=/var/lib/printserver /opt/printserver/current/PrintServer.Host <command>` |
-| macOS | `sudo /opt/printserver/current/PrintServer.Host <command>` |
-| Windows | from PowerShell as administrator: `& "C:\Program Files\PrintServer\PrintServer.Host.exe" <command>` |
+| macOS, with the `.pkg` package | `printserver <command>` (`/usr/local/bin/printserver` runs the binary as root, with `sudo`) |
+| macOS, other installs | `sudo /opt/printserver/current/PrintServer.Host <command>` |
+| Windows, with the MSI | from a Command Prompt or PowerShell opened as administrator (a new one after the install): `printserver <command>` (the install folder is in the `PATH`) |
+| Windows, with the zip | from PowerShell as administrator: `& "C:\ProgramData\PrintServer\current\PrintServer.Host.exe" <command>` |
 
 The examples below use `printserver`.
 
@@ -17,14 +19,15 @@ The examples below use `printserver`.
 
 | Command | What it does |
 |---|---|
-| `status [--json]` | Jobs per state, and the printers with their state, problems and whether they have two-sided printing. |
+| `status [--json]` | Jobs per state, the printers with their state, problems and whether they have two-sided printing, and when the HTTPS certificate ends (if HTTPS is set up). |
 | `queue [--state <state>] [--search <text>] [--limit <n>] [--json]` | Lists the latest jobs (25 by default, up to 200) with the total. The states are `pending`, `converting`, `printing`, `awaiting-flip`, `completed`, `failed`, `stalled`, `cancelled`. |
 | `job <id> [--json]` | Every detail of a job: state, printer, options, attempts, times, error, folder and file. |
 | `retry <id>` | Puts a failed, stalled or cancelled job back in the queue (see [queue](queue.html)). |
 | `cancel <id>` | Cancels a job that is not finished; if it is already at the printer it is removed from there too. |
 | `continue <id>` | For a job in `awaiting-flip`: prints the back pages after the paper was flipped. |
-| `user <command>` | Users of the web page: `create`, `reset`, `list`, `disable`, `enable`, `delete` (see [web page](webui.html)). |
+| `user <command>` | Users of the web page: `create`, `reset`, `list`, `disable`, `enable`, `delete`; and `identity list\|block\|unblock\|permissions\|forget` for the users that signed in through Identity (see [web page](webui.html)). |
 | `https setup\|renew\|status\|remove` | Only with the `.deb` or `.rpm` package: HTTPS for the web page with nginx and a certificate from step-ca (see [web page](webui.html)). It runs as root, not as the service user. |
+| `notify test` | Sends a test message through the webhook and the email of the section `Notifications` (see [notifications](notifications.html)). |
 | `version`, `help` | The version and the list of commands. |
 
 An **id** is the identifier of the job (as `job` shows it) or just its first characters: at least 4, as `queue` prints them. If more jobs start with the same characters the command says so and does nothing.

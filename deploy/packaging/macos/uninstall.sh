@@ -20,5 +20,6 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 rm -f /Library/LaunchDaemons/com.printserver.plist
 rm -rf /opt/printserver
+rm -f /usr/local/bin/printserver
 pkgutil --forget com.printserver >/dev/null 2>&1 || true
 echo "DgDev.PrintServer removed; configuration and data were kept."

@@ -18,6 +18,10 @@
         <AuthorizeView>
             <Authorized>
                 <span>@context.User.Identity?.Name</span>
+                @if (Settings.Value.IsOidcConfigured && Settings.Value.LocalLogin && context.User.FindFirst(WebUiPermissions.ProviderClaimType) is { } provider)
+                {
+                    <span class="badge @(provider.Value == WebUiPermissions.IdentityProvider ? "info" : "muted")">@(provider.Value == WebUiPermissions.IdentityProvider ? "Identity" : T["Users.Local"])</span>
+                }
                 @if (Settings.Value.RequiresLogin)
                 {
                     <a href="@WebUiServiceCollectionExtensions.LogoutPath" @attributes="@NoEnhance">@T["Nav.SignOut"]</a>

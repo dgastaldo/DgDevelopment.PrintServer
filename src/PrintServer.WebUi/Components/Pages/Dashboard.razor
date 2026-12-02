@@ -1,6 +1,7 @@
 @page "/"
 @page "/it"
 @inject QueueView View
+@inject HttpsCertificateMonitor Certificate
 
 <main class="page">
     <h1>@T["Dashboard.Title"]</h1>
@@ -11,6 +12,23 @@
     @if (!View.IsQueueActive)
     {
         <p class="banner">@T["Queue.Inactive"]</p>
+    }
+
+    @if (Certificate.Current() is { } certificate)
+    {
+        var now = Certificate.Now;
+        @if (certificate.IsExpired(now))
+        {
+            <p class="banner bad">@T.Format("Dashboard.CertificateExpired", certificate.NotAfter.ToLocalTime().ToString("d", System.Globalization.CultureInfo.GetCultureInfo(T.Language)))</p>
+        }
+        else if (certificate.EndsSoon(now))
+        {
+            <p class="banner bad">@T.Format("Dashboard.CertificateSoon", certificate.DaysLeft(now), certificate.NotAfter.ToLocalTime().ToString("d", System.Globalization.CultureInfo.GetCultureInfo(T.Language)))</p>
+        }
+        else
+        {
+            <p class="note">@T.Format("Dashboard.CertificateOk", certificate.NotAfter.ToLocalTime().ToString("d", System.Globalization.CultureInfo.GetCultureInfo(T.Language)), certificate.DaysLeft(now))</p>
+        }
     }
 
     <section class="cards">

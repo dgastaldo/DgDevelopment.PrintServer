@@ -28,62 +28,113 @@
             </div>
         }
 
-        <h2>@T["Users.Create"]</h2>
-        <form class="filters" @onsubmit="() => _model.CreateAsync(Token)">
-            <label>@T["Users.Name"]
-                <input type="text" @bind="_model.Name" maxlength="@LocalAccounts.MaxNameLength" autocomplete="off" />
-            </label>
-            @foreach (var (flag, key) in UsersModel.Flags)
-            {
-                <label>
-                    <span><input type="checkbox" checked="@_model.NewPermissions.HasFlag(flag)" @onchange="e => _model.ToggleNew(flag, e.Value is true)" /> @T[key]</span>
+        @if (_model.LocalAvailable)
+        {
+            <h2>@T["Users.Create"]</h2>
+            <form class="filters" @onsubmit="() => _model.CreateAsync(Token)">
+                <label>@T["Users.Name"]
+                    <input type="text" @bind="_model.Name" maxlength="@LocalAccounts.MaxNameLength" autocomplete="off" />
                 </label>
-            }
-            <button type="submit">@T["Users.CreateButton"]</button>
-        </form>
-
-        <table>
-            <thead>
-                <tr>
-                    <th>@T["Users.Name"]</th>
-                    <th>@T["Users.Permissions"]</th>
-                    <th>@T["Users.State"]</th>
-                    <th>@T["Users.LastLogin"]</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var user in _model.Users)
+                @foreach (var (flag, key) in UsersModel.Flags)
                 {
-                    <tr>
-                        <td>@user.Name</td>
-                        <td>
-                            @foreach (var (flag, key) in UsersModel.Flags)
-                            {
-                                <label class="note">
-                                    <input type="checkbox" checked="@user.Permissions.HasFlag(flag)" @onchange="e => _model.TogglePermissionAsync(user, flag, e.Value is true, Token)" /> @T[key]
-                                </label>
-                            }
-                        </td>
-                        <td><span class="badge @UsersModel.StateClass(user)">@_model.StateLabel(user)</span></td>
-                        <td>@_model.LastLogin(user)</td>
-                        <td class="actions">
-                            <button type="button" @onclick="() => _model.ResetAsync(user, Token)">@T["Users.Reset"]</button>
-                            <button type="button" @onclick="() => _model.ToggleDisabledAsync(user, Token)">@T[user.Disabled ? "Users.Enable" : "Users.Disable"]</button>
-                            @if (_model.ConfirmDelete == user.Id)
-                            {
-                                <button type="button" class="danger" @onclick="() => _model.DeleteAsync(user, Token)">@T["Users.ConfirmDelete"]</button>
-                                <button type="button" @onclick="() => _model.ConfirmDelete = null">@T["Users.Cancel"]</button>
-                            }
-                            else
-                            {
-                                <button type="button" class="danger" @onclick="() => _model.ConfirmDelete = user.Id">@T["Users.Delete"]</button>
-                            }
-                        </td>
-                    </tr>
+                    <label>
+                        <span><input type="checkbox" checked="@_model.NewPermissions.HasFlag(flag)" @onchange="e => _model.ToggleNew(flag, e.Value is true)" /> @T[key]</span>
+                    </label>
                 }
-            </tbody>
-        </table>
+                <button type="submit">@T["Users.CreateButton"]</button>
+            </form>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>@T["Users.Name"]</th>
+                        <th>@T["Users.Permissions"]</th>
+                        <th>@T["Users.State"]</th>
+                        <th>@T["Users.LastLogin"]</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in _model.Users)
+                    {
+                        <tr>
+                            <td>@user.Name</td>
+                            <td>
+                                @foreach (var (flag, key) in UsersModel.Flags)
+                                {
+                                    <label class="note">
+                                        <input type="checkbox" checked="@user.Permissions.HasFlag(flag)" @onchange="e => _model.TogglePermissionAsync(user, flag, e.Value is true, Token)" /> @T[key]
+                                    </label>
+                                }
+                            </td>
+                            <td><span class="badge @UsersModel.StateClass(user)">@_model.StateLabel(user)</span></td>
+                            <td>@_model.LastLogin(user)</td>
+                            <td class="actions">
+                                <button type="button" @onclick="() => _model.ResetAsync(user, Token)">@T["Users.Reset"]</button>
+                                <button type="button" @onclick="() => _model.ToggleDisabledAsync(user, Token)">@T[user.Disabled ? "Users.Enable" : "Users.Disable"]</button>
+                                @if (_model.ConfirmDelete == user.Id)
+                                {
+                                    <button type="button" class="danger" @onclick="() => _model.DeleteAsync(user, Token)">@T["Users.ConfirmDelete"]</button>
+                                    <button type="button" @onclick="() => _model.ConfirmDelete = null">@T["Users.Cancel"]</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="danger" @onclick="() => _model.ConfirmDelete = user.Id">@T["Users.Delete"]</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        @if (_model.ExternalAvailable)
+        {
+            <h2>@T["Users.Identity"]</h2>
+            <p class="note">@T["Users.IdentityNote"]</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>@T["Users.Name"]</th>
+                        <th>@T["Users.FromIdentity"]</th>
+                        <th>@T["Users.AddedHere"]</th>
+                        <th>@T["Users.State"]</th>
+                        <th>@T["Users.LastLogin"]</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in _model.ExternalUsers)
+                    {
+                        <tr>
+                            <td>@user.Name <span class="badge info">Identity</span></td>
+                            <td>@UsersModel.FromIdentity(user)</td>
+                            <td>
+                                @foreach (var (flag, key) in UsersModel.Flags)
+                                {
+                                    <label class="note">
+                                        <input type="checkbox" checked="@user.ExtraPermissions.HasFlag(flag)" @onchange="e => _model.ToggleExternalPermissionAsync(user, flag, e.Value is true, Token)" /> @T[key]
+                                    </label>
+                                }
+                            </td>
+                            <td><span class="badge @UsersModel.StateClass(user)">@_model.StateLabel(user)</span></td>
+                            <td>@_model.LastSeen(user)</td>
+                            <td class="actions">
+                                <button type="button" @onclick="() => _model.ToggleExternalDisabledAsync(user, Token)">@T[user.Disabled ? "Users.Enable" : "Users.Disable"]</button>
+                                @if (_model.ConfirmForget == user.Id)
+                                {
+                                    <button type="button" class="danger" @onclick="() => _model.ForgetExternalAsync(user, Token)">@T["Users.ConfirmForget"]</button>
+                                    <button type="button" @onclick="() => _model.ConfirmForget = null">@T["Users.Cancel"]</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="danger" @onclick="() => _model.ConfirmForget = user.Id">@T["Users.Forget"]</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
     }
 </main>
 

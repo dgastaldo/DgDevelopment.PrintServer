@@ -8,8 +8,10 @@ Lo stesso binario del servizio (`PrintServer.Host`) è anche una riga di comando
 |---|---|
 | Linux, con il pacchetto `.deb` o `.rpm` | `sudo printserver <comando>` (`/usr/bin/printserver` esegue il binario come utente `printserver`) |
 | Linux, altre installazioni | `sudo -u printserver env HOME=/var/lib/printserver /opt/printserver/current/PrintServer.Host <comando>` |
-| macOS | `sudo /opt/printserver/current/PrintServer.Host <comando>` |
-| Windows | da PowerShell come amministratore: `& "C:\Program Files\PrintServer\PrintServer.Host.exe" <comando>` |
+| macOS, con il pacchetto `.pkg` | `printserver <comando>` (`/usr/local/bin/printserver` esegue il binario come root, con `sudo`) |
+| macOS, altre installazioni | `sudo /opt/printserver/current/PrintServer.Host <comando>` |
+| Windows, con l'MSI | da un Prompt dei comandi o PowerShell aperto come amministratore (uno nuovo dopo l'installazione): `printserver <comando>` (la cartella di installazione è nel `PATH`) |
+| Windows, con lo zip | da PowerShell come amministratore: `& "C:\ProgramData\PrintServer\current\PrintServer.Host.exe" <comando>` |
 
 Gli esempi qui sotto usano `printserver`.
 
@@ -17,14 +19,15 @@ Gli esempi qui sotto usano `printserver`.
 
 | Comando | Cosa fa |
 |---|---|
-| `status [--json]` | I lavori per stato, e le stampanti con stato, problemi e se hanno il fronte/retro. |
+| `status [--json]` | I lavori per stato, le stampanti con stato, problemi e se hanno il fronte/retro, e quando scade il certificato HTTPS (se HTTPS è configurato). |
 | `queue [--state <stato>] [--search <testo>] [--limit <n>] [--json]` | Elenca gli ultimi lavori (25 per impostazione predefinita, fino a 200) con il totale. Gli stati sono `pending`, `converting`, `printing`, `awaiting-flip`, `completed`, `failed`, `stalled`, `cancelled`. |
 | `job <id> [--json]` | Ogni dettaglio di un lavoro: stato, stampante, opzioni, tentativi, orari, errore, cartella e file. |
 | `retry <id>` | Rimette in coda un lavoro fallito, in stallo o annullato (vedi [coda](queue.html)). |
 | `cancel <id>` | Annulla un lavoro non finito; se è già alla stampante viene tolto anche da lì. |
 | `continue <id>` | Per un lavoro in `awaiting-flip`: stampa i retri dopo il capovolgimento dei fogli. |
-| `user <comando>` | Gli utenti della pagina web: `create`, `reset`, `list`, `disable`, `enable`, `delete` (vedi [pagina web](webui.html)). |
+| `user <comando>` | Gli utenti della pagina web: `create`, `reset`, `list`, `disable`, `enable`, `delete`; e `identity list\|block\|unblock\|permissions\|forget` per gli utenti entrati tramite Identity (vedi [pagina web](webui.html)). |
 | `https setup\|renew\|status\|remove` | Solo con il pacchetto `.deb` o `.rpm`: HTTPS per la pagina web con nginx e un certificato da step-ca (vedi [pagina web](webui.html)). Gira come root, non come utente del servizio. |
+| `notify test` | Invia un messaggio di prova tramite il webhook e l'email della sezione `Notifications` (vedi [avvisi](notifications.html)). |
 | `version`, `help` | La versione e l'elenco dei comandi. |
 
 Un **id** è l'identificativo del lavoro (come lo mostra `job`) oppure solo i suoi primi caratteri: almeno 4, come li stampa `queue`. Se più lavori iniziano con gli stessi caratteri il comando lo dice e non fa niente.
