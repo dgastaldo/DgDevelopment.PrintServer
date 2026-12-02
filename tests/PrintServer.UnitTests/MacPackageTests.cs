@@ -41,6 +41,7 @@ public sealed class MacPackageTests : IDisposable
     [InlineData("deploy/packaging/macos/preinstall")]
     [InlineData("deploy/packaging/macos/postinstall")]
     [InlineData("deploy/packaging/macos/uninstall.sh")]
+    [InlineData("deploy/packaging/macos/printserver")]
     public async Task TheInstallScriptsAreValidShell(string script)
     {
         ArgumentNullException.ThrowIfNull(script);
@@ -129,6 +130,25 @@ public sealed class MacPackageTests : IDisposable
         Assert.Contains("com.printserver.https-renew", uninstall, StringComparison.Ordinal);
         Assert.Contains("com.printserver.plist", https, StringComparison.Ordinal);
         Assert.Contains("/usr/lib/printserver/https-setup", install, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ThePackageShipsTheCommandLineAndTheUninstallRemovesIt()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var build = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/packaging/macos/build-pkg.sh"));
+        var uninstall = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/packaging/macos/uninstall.sh"));
+        var script = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/packaging/macos/printserver"));
+
+        Assert.Contains("/usr/local/bin/printserver", build, StringComparison.Ordinal);
+        Assert.Contains("rm -f /usr/local/bin/printserver", uninstall, StringComparison.Ordinal);
+        Assert.Contains("/opt/printserver/current/PrintServer.Host", script, StringComparison.Ordinal);
+        Assert.Contains("/opt/printserver/https-setup", script, StringComparison.Ordinal);
+        Assert.Contains("exec sudo", script, StringComparison.Ordinal);
     }
 
     [Fact]

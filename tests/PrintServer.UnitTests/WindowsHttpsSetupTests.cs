@@ -158,4 +158,19 @@ public sealed class WindowsHttpsSetupTests
         Assert.Contains("Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Verb RunAs", script, StringComparison.Ordinal);
         Assert.Contains("[switch]$Elevated", script, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task TheMsiPutsTheCommandLineInThePathAndTheZipCarriesIt()
+    {
+        var wxs = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/packaging/windows/PrintServer.wxs"));
+        var workflow = await File.ReadAllTextAsync(Path.Combine(Root(), ".github/workflows/_build-binaries.yml"));
+        var cmd = await File.ReadAllTextAsync(Path.Combine(Root(), "deploy/service/printserver.cmd"));
+
+        Assert.Contains("Name=\"PATH\" Value=\"[INSTALLFOLDER]\" Action=\"set\" Part=\"last\" System=\"yes\"", wxs, StringComparison.Ordinal);
+        Assert.DoesNotContain("Exclude Files=\"$(SourceDir)\\printserver.cmd\"", wxs, StringComparison.Ordinal);
+        Assert.Contains("deploy/service/printserver.cmd", workflow, StringComparison.Ordinal);
+        Assert.Contains("\"%~dp0PrintServer.Host.exe\" %*", cmd, StringComparison.Ordinal);
+        Assert.Contains("https-setup.ps1", cmd, StringComparison.Ordinal);
+        Assert.Contains("/i \"%~1\"==\"https\"", cmd, StringComparison.Ordinal);
+    }
 }
