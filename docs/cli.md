@@ -19,7 +19,7 @@ Gli esempi qui sotto usano `printserver`.
 
 | Comando | Cosa fa |
 |---|---|
-| `status [--json]` | I lavori per stato, e le stampanti con stato, problemi e se hanno il fronte/retro. |
+| `status [--json]` | I lavori per stato, le stampanti con stato, problemi e se hanno il fronte/retro, e quando scade il certificato HTTPS (se HTTPS è configurato). |
 | `queue [--state <stato>] [--search <testo>] [--limit <n>] [--json]` | Elenca gli ultimi lavori (25 per impostazione predefinita, fino a 200) con il totale. Gli stati sono `pending`, `converting`, `printing`, `awaiting-flip`, `completed`, `failed`, `stalled`, `cancelled`. |
 | `job <id> [--json]` | Ogni dettaglio di un lavoro: stato, stampante, opzioni, tentativi, orari, errore, cartella e file. |
 | `retry <id>` | Rimette in coda un lavoro fallito, in stallo o annullato (vedi [coda](queue.html)). |
