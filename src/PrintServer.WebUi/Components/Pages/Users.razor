@@ -1,0 +1,98 @@
+@page "/users"
+@page "/it/users"
+@attribute [Authorize(Policy = WebUiPermissions.AdminPolicy)]
+@inherits RefreshingComponent
+@inject UserAdministration Admin
+@using PrintServer.Core.Accounts
+@using PrintServer.Queue.Accounts
+
+<main class="page">
+    <h1>@T["Users.Title"]</h1>
+    @if (!Admin.Available)
+    {
+        <p class="banner">@T["Users.Unavailable"]</p>
+    }
+    else
+    {
+        @if (_model.Error is not null)
+        {
+            <p class="banner bad">@_model.Error</p>
+        }
+        @if (_model.Secret is not null)
+        {
+            <div class="banner">
+                <p>@T.Format(_model.SecretIsNew ? "Users.Created" : "Users.ResetDone", _model.Secret.Name ?? string.Empty)</p>
+                <p><code>@Passphrase.Format(_model.Secret.Passphrase ?? string.Empty)</code></p>
+                <p class="note">@T["Users.Nato"] @NatoAlphabet.Spell(_model.Secret.Passphrase ?? string.Empty)</p>
+                <p class="note">@T["Users.Once"]</p>
+            </div>
+        }
+
+        <h2>@T["Users.Create"]</h2>
+        <form class="filters" @onsubmit="() => _model.CreateAsync(Token)">
+            <label>@T["Users.Name"]
+                <input type="text" @bind="_model.Name" maxlength="@LocalAccounts.MaxNameLength" autocomplete="off" />
+            </label>
+            @foreach (var (flag, key) in UsersModel.Flags)
+            {
+                <label>
+                    <span><input type="checkbox" checked="@_model.NewPermissions.HasFlag(flag)" @onchange="e => _model.ToggleNew(flag, e.Value is true)" /> @T[key]</span>
+                </label>
+            }
+            <button type="submit">@T["Users.CreateButton"]</button>
+        </form>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>@T["Users.Name"]</th>
+                    <th>@T["Users.Permissions"]</th>
+                    <th>@T["Users.State"]</th>
+                    <th>@T["Users.LastLogin"]</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in _model.Users)
+                {
+                    <tr>
+                        <td>@user.Name</td>
+                        <td>
+                            @foreach (var (flag, key) in UsersModel.Flags)
+                            {
+                                <label class="note">
+                                    <input type="checkbox" checked="@user.Permissions.HasFlag(flag)" @onchange="e => _model.TogglePermissionAsync(user, flag, e.Value is true, Token)" /> @T[key]
+                                </label>
+                            }
+                        </td>
+                        <td><span class="badge @UsersModel.StateClass(user)">@_model.StateLabel(user)</span></td>
+                        <td>@_model.LastLogin(user)</td>
+                        <td class="actions">
+                            <button type="button" @onclick="() => _model.ResetAsync(user, Token)">@T["Users.Reset"]</button>
+                            <button type="button" @onclick="() => _model.ToggleDisabledAsync(user, Token)">@T[user.Disabled ? "Users.Enable" : "Users.Disable"]</button>
+                            @if (_model.ConfirmDelete == user.Id)
+                            {
+                                <button type="button" class="danger" @onclick="() => _model.DeleteAsync(user, Token)">@T["Users.ConfirmDelete"]</button>
+                                <button type="button" @onclick="() => _model.ConfirmDelete = null">@T["Users.Cancel"]</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="danger" @onclick="() => _model.ConfirmDelete = user.Id">@T["Users.Delete"]</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</main>
+
+@code {
+    private UsersModel _model = default!;
+
+    protected override Task LoadAsync(CancellationToken ct)
+    {
+        _model ??= new UsersModel(Admin, T);
+        return _model.LoadAsync(ct);
+    }
+}

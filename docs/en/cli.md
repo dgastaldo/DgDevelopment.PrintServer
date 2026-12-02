@@ -6,7 +6,7 @@ The same binary of the service (`PrintServer.Host`) is also a command line: with
 
 | System | How to run it |
 |---|---|
-| Linux, with the `.deb` package | `sudo printserver <command>` (`/usr/bin/printserver` runs the binary as the `printserver` user) |
+| Linux, with the `.deb` or `.rpm` package | `sudo printserver <command>` (`/usr/bin/printserver` runs the binary as the `printserver` user) |
 | Linux, other installs | `sudo -u printserver env HOME=/var/lib/printserver /opt/printserver/current/PrintServer.Host <command>` |
 | macOS | `sudo /opt/printserver/current/PrintServer.Host <command>` |
 | Windows | from PowerShell as administrator: `& "C:\Program Files\PrintServer\PrintServer.Host.exe" <command>` |
@@ -24,7 +24,7 @@ The examples below use `printserver`.
 | `cancel <id>` | Cancels a job that is not finished; if it is already at the printer it is removed from there too. |
 | `continue <id>` | For a job in `awaiting-flip`: prints the back pages after the paper was flipped. |
 | `user <command>` | Users of the web page: `create`, `reset`, `list`, `disable`, `enable`, `delete` (see [web page](webui.html)). |
-| `https setup\|renew\|status\|remove` | Only with the `.deb` package: HTTPS for the web page with nginx and a certificate from step-ca (see [web page](webui.html)). It runs as root, not as the service user. |
+| `https setup\|renew\|status\|remove` | Only with the `.deb` or `.rpm` package: HTTPS for the web page with nginx and a certificate from step-ca (see [web page](webui.html)). It runs as root, not as the service user. |
 | `version`, `help` | The version and the list of commands. |
 
 An **id** is the identifier of the job (as `job` shows it) or just its first characters: at least 4, as `queue` prints them. If more jobs start with the same characters the command says so and does nothing.

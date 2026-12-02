@@ -61,6 +61,18 @@ The package also installs `/usr/bin/printserver`, the [command line](cli.html) (
 
 Removal: `sudo apt remove dgdev.printserver` stops the service and removes the files; the configuration, the queue database and the inbox folder stay (even with `purge`), so no data is lost. Use the package **or** `install-service.sh`/`update.sh`, not both: they use the same paths.
 
+### The .rpm package
+
+For Fedora, RHEL, Rocky, AlmaLinux and openSUSE every release publishes `dgdev.printserver-<version>-1.x86_64.rpm` and `.aarch64.rpm`. It does the same as the `.deb` (binary in `/opt/printserver/current`, unit in `/usr/lib/systemd/system`, `printserver` user, `/var/printserver/inbox`, `/usr/bin/printserver`, service enabled and started) and keeps `/etc/printserver/appsettings.json` when you upgrade.
+
+```bash
+sudo dnf install ./dgdev.printserver-1.10.0-1.x86_64.rpm
+```
+
+The `.rpm` asks the same questions as the `.deb`, but in a different way: when the install runs on a terminal (`sudo dnf install ./…rpm`) it asks, at the end, whether to set up HTTPS and then for the name, the step-ca address, the fingerprint and the provisioner. For installs without a terminal (scripts, `dnf -y` from automation) fill in `/etc/printserver/https.conf` first (`ENABLED=yes`, `HOSTNAME`, `CA_URL`, `FINGERPRINT`, `PROVISIONER`): the package reads it after the install and, if it says `ENABLED=yes`, sets HTTPS up with those answers. With `PRINTSERVER_NONINTERACTIVE=1` it asks nothing. The questions can also be asked later with `sudo printserver https ask` (see [web page](webui.html)). `nginx` is recommended; `step-cli` is not in the Fedora repositories, install it from smallstep.
+
+Removal: `sudo dnf remove dgdev.printserver` stops the service, removes the nginx site and the renewal timer, and keeps the configuration, the queue database and the inbox folder. It was installed and removed in a Fedora container by the CI; the service itself (systemd) has not been tried on a real Fedora.
+
 ## macOS (launchd)
 
 ```bash
