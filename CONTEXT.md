@@ -112,6 +112,7 @@ Each item is a `feature/*` branch → `develop`:
 - [x] `rpm-package` — `.rpm` for Fedora, RHEL and derivatives (x86_64, aarch64), installed and removed in a Fedora container by the CI; HTTPS questions on a terminal or from `https.conf`
 - [x] `users-page` — `/users` page for the administrators: create, permissions, block, remove, new passphrase; the last administrator is protected
 - [x] `msi-wizard` — the Windows MSI opens a wizard whose last page can start the HTTPS questions; `HTTPS_*` properties for silent installs
+- [x] `notifications` — webhook (json, text/ntfy, slack, discord; optional HMAC signature) and email for failed or stalled jobs, paper to flip, printer problems, the HTTPS certificate (and locked accounts, completed jobs on request); each occurrence once, kept in the database; `printserver notify test`
 - [x] `deb-https` — the `.deb` can set up nginx and an HTTPS certificate from step-ca (ACME) for the web page: questions asked by apt, `printserver https ...`, daily renewal timer
 
 ## Notes for AI / LLM

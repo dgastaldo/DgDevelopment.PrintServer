@@ -13,6 +13,8 @@ public sealed class QueueDbContext(DbContextOptions<QueueDbContext> options) : D
 
     public DbSet<ExternalUserEntity> ExternalUsers => Set<ExternalUserEntity>();
 
+    public DbSet<SentNotificationEntity> SentNotifications => Set<SentNotificationEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -40,6 +42,15 @@ public sealed class QueueDbContext(DbContextOptions<QueueDbContext> options) : D
             user.Property(u => u.Disabled).HasColumnName("disabled");
 
             user.HasIndex(u => u.Name).HasDatabaseName("ux_users_name").IsUnique();
+        });
+
+        modelBuilder.Entity<SentNotificationEntity>(sent =>
+        {
+            sent.ToTable("sent_notifications");
+            sent.HasKey(s => s.Key);
+
+            sent.Property(s => s.Key).HasColumnName("key");
+            sent.Property(s => s.SentAt).HasColumnName("sent_at").HasConversion(ticks);
         });
 
         modelBuilder.Entity<ExternalUserEntity>(user =>
