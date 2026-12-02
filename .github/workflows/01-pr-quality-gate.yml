@@ -65,7 +65,7 @@ jobs:
           THRESHOLD: '0.80'
         run: |
           COVERAGE_FILE=$(find TestResults -name coverage.cobertura.xml | head -1)
-          LINE_RATE=$(grep -oP '(?<=line-rate=")[^"]+' "$COVERAGE_FILE" | head -1)
+          LINE_RATE=$(grep -m1 -oP '(?<=line-rate=")[^"]+' "$COVERAGE_FILE")
           awk -v rate="$LINE_RATE" -v threshold="$THRESHOLD" 'BEGIN { exit (rate < threshold) }' \
             || { echo "Line coverage $LINE_RATE is below the $THRESHOLD threshold"; exit 1; }
 
