@@ -12,6 +12,7 @@ Cross-platform mini print server (Windows, macOS, Linux): it watches a folder, p
 - Document conversion: [formats, LibreOffice and errors](conversion.html)
 - Status web page: [sign-in, permissions and actions](webui.html)
 - Command line: [commands to look at and handle the queue](cli.html)
+- Notifications: [webhook and email when something is wrong](notifications.html)
 - Installers and packages: [which one to choose and how to install](installers.html)
 - System service: [installation and configuration](service.html)
 - License: AGPL-3.0

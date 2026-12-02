@@ -109,6 +109,10 @@ Each item is a `feature/*` branch → `develop`:
 - [x] `network-access` — the page reachable from the local network only (networks of the computer or `AllowedNetworks`), sign-in required, Continue from every allowed computer
 - [x] `cli` — `status`, `queue`, `job`, `retry`, `cancel`, `continue` and `user` from the service binary (`sudo printserver …` with the `.deb`), `--json`
 - [x] `windows-https` — `https-setup.ps1` for Windows (in the MSI and the zip): a private nginx for Windows started by a scheduled task, a certificate from step-ca, daily renewal, service environment and firewall; only the syntax, the validation and the nginx configuration are tested (nothing was tried on a real Windows).
+- [x] `rpm-package` — `.rpm` for Fedora, RHEL and derivatives (x86_64, aarch64), installed and removed in a Fedora container by the CI; HTTPS questions on a terminal or from `https.conf`
+- [x] `users-page` — `/users` page for the administrators: create, permissions, block, remove, new passphrase; the last administrator is protected
+- [x] `msi-wizard` — the Windows MSI opens a wizard whose last page can start the HTTPS questions; `HTTPS_*` properties for silent installs
+- [x] `notifications` — webhook (json, text/ntfy, slack, discord; optional HMAC signature) and email for failed or stalled jobs, paper to flip, printer problems, the HTTPS certificate (and locked accounts, completed jobs on request); each occurrence once, kept in the database; `printserver notify test`
 - [x] `deb-https` — the `.deb` can set up nginx and an HTTPS certificate from step-ca (ACME) for the web page: questions asked by apt, `printserver https ...`, daily renewal timer
 
 ## Notes for AI / LLM
