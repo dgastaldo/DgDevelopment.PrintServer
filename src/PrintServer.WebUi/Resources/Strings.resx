@@ -146,4 +146,7 @@
   <data name="Users.Forget" xml:space="preserve"><value>Forget</value></data>
   <data name="Users.ConfirmForget" xml:space="preserve"><value>Yes, forget</value></data>
   <data name="Users.Local" xml:space="preserve"><value>local</value></data>
+  <data name="Dashboard.CertificateOk" xml:space="preserve"><value>HTTPS certificate valid until {0} ({1} days).</value></data>
+  <data name="Dashboard.CertificateSoon" xml:space="preserve"><value>The HTTPS certificate ends in {0} days ({1}): the renewal did not work. Check it with: sudo printserver https status</value></data>
+  <data name="Dashboard.CertificateExpired" xml:space="preserve"><value>The HTTPS certificate expired on {0}: renew it with: sudo printserver https renew</value></data>
 </root>

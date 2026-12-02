@@ -146,4 +146,7 @@
   <data name="Users.Forget" xml:space="preserve"><value>Dimentica</value></data>
   <data name="Users.ConfirmForget" xml:space="preserve"><value>Sì, dimentica</value></data>
   <data name="Users.Local" xml:space="preserve"><value>locale</value></data>
+  <data name="Dashboard.CertificateOk" xml:space="preserve"><value>Certificato HTTPS valido fino al {0} ({1} giorni).</value></data>
+  <data name="Dashboard.CertificateSoon" xml:space="preserve"><value>Il certificato HTTPS scade tra {0} giorni ({1}): il rinnovo non ha funzionato. Controllalo con: sudo printserver https status</value></data>
+  <data name="Dashboard.CertificateExpired" xml:space="preserve"><value>Il certificato HTTPS è scaduto il {0}: rinnovalo con: sudo printserver https renew</value></data>
 </root>

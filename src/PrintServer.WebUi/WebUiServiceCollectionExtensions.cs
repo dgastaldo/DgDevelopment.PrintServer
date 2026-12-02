@@ -48,6 +48,7 @@ public static class WebUiServiceCollectionExtensions
         services.AddScoped<UserAdministration>();
 
         services.AddSingleton<NetworkAccess>();
+        services.AddSingleton<HttpsCertificateMonitor>();
         services.AddSingleton<LoginThrottle>();
 
         var authentication = services.AddAuthentication(scheme =>

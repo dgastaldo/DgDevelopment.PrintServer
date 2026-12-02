@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using PrintServer.Core.Https;
 using PrintServer.Core.Printing;
 using PrintServer.Core.Queue;
 using PrintServer.Queue;
@@ -11,7 +12,9 @@ namespace PrintServer.Host;
 internal sealed record JobCommandServices(
     IJobStore Store,
     JobAdministrator Administrator,
-    Func<CancellationToken, Task<IReadOnlyList<PrinterInfo>>> Printers);
+    Func<CancellationToken, Task<IReadOnlyList<PrinterInfo>>> Printers,
+    Func<HttpsCertificateStatus?>? Certificate = null,
+    TimeProvider? Time = null);
 
 internal static class JobCommands
 {
@@ -80,6 +83,8 @@ internal static class JobCommands
     {
         var counts = await services.Store.CountByStateAsync(ct).ConfigureAwait(false);
         var (printers, problem) = await ReadPrintersAsync(services, ct).ConfigureAwait(false);
+        var certificate = services.Certificate?.Invoke();
+        var now = (services.Time ?? TimeProvider.System).GetUtcNow();
 
         if (options.WantsJson)
         {
@@ -95,6 +100,7 @@ internal static class JobCommands
                     duplex = printer.Duplex.ToString(),
                 }),
                 printersError = problem,
+                httpsCertificate = certificate is null ? null : new { expiresAt = certificate.NotAfter, daysLeft = certificate.DaysLeft(now), expired = certificate.IsExpired(now) },
             };
             await output.WriteLineAsync(JsonSerializer.Serialize(document, Json)).ConfigureAwait(false);
             return 0;
@@ -120,6 +126,18 @@ internal static class JobCommands
         {
             var issues = printer.Issues == PrinterIssues.None ? string.Empty : $", problems: {printer.Issues}";
             await output.WriteLineAsync($"  {printer.Name}{(printer.IsDefault ? " (default)" : string.Empty)}: {printer.Availability}, duplex: {Describe(printer.Duplex)}{issues}").ConfigureAwait(false);
+        }
+
+        if (certificate is not null)
+        {
+            await output.WriteLineAsync("HTTPS certificate").ConfigureAwait(false);
+            var ends = certificate.NotAfter.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var line = certificate.IsExpired(now)
+                ? $"  EXPIRED on {ends}: run 'printserver https renew'"
+                : certificate.EndsSoon(now)
+                    ? $"  ends on {ends} ({certificate.DaysLeft(now)} days): the renewal did not work, check 'printserver https status'"
+                    : $"  valid until {ends} ({certificate.DaysLeft(now)} days)";
+            await output.WriteLineAsync(line).ConfigureAwait(false);
         }
 
         return 0;
