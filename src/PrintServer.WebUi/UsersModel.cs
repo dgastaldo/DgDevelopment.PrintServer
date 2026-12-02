@@ -35,9 +35,21 @@ public sealed class UsersModel(UserAdministration administration, UiText text)
 
     public Guid? ConfirmDelete { get; set; }
 
+    public IReadOnlyList<ExternalUser> ExternalUsers { get; private set; } = [];
+
+    public Guid? ConfirmForget { get; set; }
+
     public bool Available => administration.Available;
 
-    public async Task LoadAsync(CancellationToken ct) => Users = await administration.ListAsync(ct).ConfigureAwait(false);
+    public bool LocalAvailable => administration.LocalAvailable;
+
+    public bool ExternalAvailable => administration.ExternalAvailable;
+
+    public async Task LoadAsync(CancellationToken ct)
+    {
+        Users = await administration.ListAsync(ct).ConfigureAwait(false);
+        ExternalUsers = await administration.ListExternalAsync(ct).ConfigureAwait(false);
+    }
 
     public void ToggleNew(UserPermissions flag, bool on) => NewPermissions = on ? NewPermissions | flag : NewPermissions & ~flag;
 
@@ -82,11 +94,56 @@ public sealed class UsersModel(UserAdministration administration, UiText text)
         await ShowAsync(await administration.DeleteAsync(user.Id, ct).ConfigureAwait(false), isNew: false, keepSecret: true, ct).ConfigureAwait(false);
     }
 
+    public async Task ToggleExternalPermissionAsync(ExternalUser user, UserPermissions flag, bool on, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        var extra = on ? user.ExtraPermissions | flag : user.ExtraPermissions & ~flag;
+        await ShowAsync(await administration.SetExternalPermissionsAsync(user.Id, extra, ct).ConfigureAwait(false), isNew: false, keepSecret: true, ct).ConfigureAwait(false);
+    }
+
+    public async Task ToggleExternalDisabledAsync(ExternalUser user, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        await ShowAsync(await administration.SetExternalDisabledAsync(user.Id, !user.Disabled, ct).ConfigureAwait(false), isNew: false, keepSecret: true, ct).ConfigureAwait(false);
+    }
+
+    public async Task ForgetExternalAsync(ExternalUser user, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        ConfirmForget = null;
+        await ShowAsync(await administration.ForgetExternalAsync(user.Id, ct).ConfigureAwait(false), isNew: false, keepSecret: true, ct).ConfigureAwait(false);
+    }
+
+    public string LastSeen(ExternalUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return user.LastSeenAt.ToLocalTime().ToString("g", CultureInfo.GetCultureInfo(text.Language));
+    }
+
+    public static string FromIdentity(ExternalUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        var names = UserPermissionNames.Format(user.TokenPermissions);
+        return names.Length == 0 ? "-" : names;
+    }
+
     public string StateLabel(LocalUser user)
     {
         ArgumentNullException.ThrowIfNull(user);
 
         return text[StateKey(user)];
+    }
+
+    public string StateLabel(ExternalUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return text[user.Disabled ? "Users.Disabled" : "Users.Active"];
     }
 
     public static string StateClass(LocalUser user)
@@ -99,6 +156,13 @@ public sealed class UsersModel(UserAdministration administration, UiText text)
             UserState.Locked => "bad",
             _ => "ok",
         };
+    }
+
+    public static string StateClass(ExternalUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return user.Disabled ? "muted" : "ok";
     }
 
     public string LastLogin(LocalUser user)

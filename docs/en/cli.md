@@ -23,7 +23,7 @@ The examples below use `printserver`.
 | `retry <id>` | Puts a failed, stalled or cancelled job back in the queue (see [queue](queue.html)). |
 | `cancel <id>` | Cancels a job that is not finished; if it is already at the printer it is removed from there too. |
 | `continue <id>` | For a job in `awaiting-flip`: prints the back pages after the paper was flipped. |
-| `user <command>` | Users of the web page: `create`, `reset`, `list`, `disable`, `enable`, `delete` (see [web page](webui.html)). |
+| `user <command>` | Users of the web page: `create`, `reset`, `list`, `disable`, `enable`, `delete`; and `identity list\|block\|unblock\|permissions\|forget` for the users that signed in through Identity (see [web page](webui.html)). |
 | `https setup\|renew\|status\|remove` | Only with the `.deb` or `.rpm` package: HTTPS for the web page with nginx and a certificate from step-ca (see [web page](webui.html)). It runs as root, not as the service user. |
 | `version`, `help` | The version and the list of commands. |
 

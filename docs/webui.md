@@ -79,6 +79,16 @@ sudo printserver user create daniele --superadmin
 | `user reset <nome>` | Nuova passphrase (la vecchia smette di funzionare e un eventuale blocco viene tolto). |
 | `user list`, `user disable <nome>`, `user enable <nome>`, `user delete <nome>` | Elenca, blocca, sblocca, elimina. |
 
+#### Utenti di Identity in PrintServer
+
+Gli account di DgDevelopment Identity restano in Identity (crearli o eliminarli, le password e i permessi che ricevono tramite ruoli e gruppi si fanno lì), ma PrintServer ricorda ciascuno la prima volta che accede: la pagina **Utenti** (e `printserver user identity list`) li mostra accanto a quelli locali, con la dicitura **Identity**, con i permessi che arrivano nel token e quelli **aggiunti qui**. Un amministratore può:
+
+- **aggiungere permessi qui** (vedere, gestire, aggiungere, amministrare): contano come se li avesse il token, dal prossimo accesso; così si rende un utente Identity amministratore di PrintServer, per esempio per gestire gli utenti locali;
+- **bloccare** l'utente in PrintServer (vede un messaggio al posto della pagina; il suo account in Identity non viene toccato) e sbloccarlo;
+- **dimenticare** l'utente (ricompare al prossimo accesso, con quello che dà il token).
+
+Quando sono attivi entrambi i modi di accesso, la barra in alto mostra se l'utente è arrivato da **Identity** o è **locale**. L'ultimo amministratore attivo, locale o di Identity, non si può eliminare, bloccare né declassare. I permessi del token sono quelli dell'ultimo accesso: se togli `admin` in Identity, PrintServer se ne accorge al prossimo accesso.
+
 Dopo cinque passphrase sbagliate l'utente è bloccato per 15 minuti, e un indirizzo che sbaglia venti volte in dieci minuti è bloccato per il resto della finestra. La sessione dura 8 ore (`SessionLifetime`). Il cookie è `HttpOnly` e ha il flag `Secure` quando la pagina è raggiunta in HTTPS: in HTTP semplice la passphrase viaggia in chiaro, quindi per qualsiasi cosa diversa da una rete fidata usa il proxy con HTTPS (vedi sotto).
 
 ### Senza accesso: solo lettura, solo da questa macchina

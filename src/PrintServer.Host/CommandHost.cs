@@ -92,7 +92,8 @@ internal static class CommandHost
                 provider.GetRequiredService<IUserStore>(),
                 Console.Out,
                 Console.Error,
-                CancellationToken.None).ConfigureAwait(false);
+                CancellationToken.None,
+                provider.GetRequiredService<IExternalUserStore>()).ConfigureAwait(false);
         }
 
         var backend = provider.GetRequiredService<IPrinterBackend>();

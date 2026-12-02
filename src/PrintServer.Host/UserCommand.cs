@@ -13,9 +13,9 @@ internal static class UserCommand
           disable <name>
           enable <name>
           delete <name>
-        """;
+        """ + "\n" + IdentityUserCommand.Usage;
 
-    public static async Task<int> RunAsync(string[] args, LocalAccounts accounts, IUserStore store, TextWriter output, TextWriter error, CancellationToken ct)
+    public static async Task<int> RunAsync(string[] args, LocalAccounts accounts, IUserStore store, TextWriter output, TextWriter error, CancellationToken ct, IExternalUserStore? external = null)
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(accounts);
@@ -32,6 +32,8 @@ internal static class UserCommand
         var name = args.Length > 1 ? args[1] : null;
         switch (args[0].ToUpperInvariant())
         {
+            case "IDENTITY":
+                return await IdentityUserCommand.RunAsync(args[1..], external, output, error, ct).ConfigureAwait(false);
             case "LIST":
                 return await ListAsync(store, output, ct).ConfigureAwait(false);
             case "CREATE" when name is not null:

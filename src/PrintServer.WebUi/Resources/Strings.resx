@@ -110,7 +110,7 @@
   <data name="Error.NotFound" xml:space="preserve"><value>Page not found</value></data>
   <data name="Nav.Users" xml:space="preserve"><value>Users</value></data>
   <data name="Users.Title" xml:space="preserve"><value>Users</value></data>
-  <data name="Users.Unavailable" xml:space="preserve"><value>Users are managed here only when local sign-in is on (WebUi:LocalLogin).</value></data>
+  <data name="Users.Unavailable" xml:space="preserve"><value>Users are managed here when local sign-in (WebUi:LocalLogin) or Identity is on.</value></data>
   <data name="Users.Create" xml:space="preserve"><value>New user</value></data>
   <data name="Users.CreateButton" xml:space="preserve"><value>Create</value></data>
   <data name="Users.Name" xml:space="preserve"><value>Name</value></data>
@@ -139,4 +139,11 @@
   <data name="Users.Error.Exists" xml:space="preserve"><value>A user with that name already exists.</value></data>
   <data name="Users.Error.NotFound" xml:space="preserve"><value>The user does not exist.</value></data>
   <data name="Users.Error.LastAdmin" xml:space="preserve"><value>This would leave no enabled administrator: make another user an administrator first.</value></data>
+  <data name="Users.Identity" xml:space="preserve"><value>Users of DgDevelopment Identity</value></data>
+  <data name="Users.IdentityNote" xml:space="preserve"><value>These accounts live in Identity: they appear here the first time they sign in. Here you can block them in PrintServer and add permissions to the ones their token gives.</value></data>
+  <data name="Users.FromIdentity" xml:space="preserve"><value>From Identity</value></data>
+  <data name="Users.AddedHere" xml:space="preserve"><value>Added here</value></data>
+  <data name="Users.Forget" xml:space="preserve"><value>Forget</value></data>
+  <data name="Users.ConfirmForget" xml:space="preserve"><value>Yes, forget</value></data>
+  <data name="Users.Local" xml:space="preserve"><value>local</value></data>
 </root>

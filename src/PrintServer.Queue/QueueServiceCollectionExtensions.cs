@@ -56,6 +56,7 @@ public static class QueueServiceCollectionExtensions
         services.TryAddSingleton<IJobStore, SqliteJobStore>();
         services.TryAddSingleton<IJobFiles, PhysicalJobFiles>();
         services.TryAddSingleton<IUserStore, SqliteUserStore>();
+        services.TryAddSingleton<IExternalUserStore, SqliteExternalUserStore>();
         services.TryAddSingleton<LocalAccounts>();
         services.TryAddSingleton<StallEvaluator>();
         services.TryAddSingleton<JobIntake>();

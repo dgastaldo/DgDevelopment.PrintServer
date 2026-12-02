@@ -23,7 +23,7 @@ Gli esempi qui sotto usano `printserver`.
 | `retry <id>` | Rimette in coda un lavoro fallito, in stallo o annullato (vedi [coda](queue.html)). |
 | `cancel <id>` | Annulla un lavoro non finito; se è già alla stampante viene tolto anche da lì. |
 | `continue <id>` | Per un lavoro in `awaiting-flip`: stampa i retri dopo il capovolgimento dei fogli. |
-| `user <comando>` | Gli utenti della pagina web: `create`, `reset`, `list`, `disable`, `enable`, `delete` (vedi [pagina web](webui.html)). |
+| `user <comando>` | Gli utenti della pagina web: `create`, `reset`, `list`, `disable`, `enable`, `delete`; e `identity list\|block\|unblock\|permissions\|forget` per gli utenti entrati tramite Identity (vedi [pagina web](webui.html)). |
 | `https setup\|renew\|status\|remove` | Solo con il pacchetto `.deb` o `.rpm`: HTTPS per la pagina web con nginx e un certificato da step-ca (vedi [pagina web](webui.html)). Gira come root, non come utente del servizio. |
 | `version`, `help` | La versione e l'elenco dei comandi. |
 
