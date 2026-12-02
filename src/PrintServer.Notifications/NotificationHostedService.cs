@@ -1,7 +1,10 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PrintServer.Core.Accounts;
+using PrintServer.Core.Printing;
 using PrintServer.Core.Queue;
 
 namespace PrintServer.Notifications;
@@ -24,7 +27,12 @@ public sealed partial class NotificationHostedService(IServiceProvider services,
         }
 
         LogOn();
-        var worker = ActivatorUtilities.CreateInstance<NotificationService>(services);
+        var sources = new NotificationSources(
+            services.GetRequiredService<IJobStore>(),
+            services.GetRequiredService<IPrinterBackend>(),
+            services.GetRequiredService<IUserStore>(),
+            services.GetRequiredService<IConfiguration>());
+        var worker = ActivatorUtilities.CreateInstance<NotificationService>(services, sources);
         await worker.RunAsync(stoppingToken).ConfigureAwait(false);
     }
 

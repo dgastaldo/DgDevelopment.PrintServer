@@ -447,12 +447,13 @@ public sealed class NotificationsTests : IDisposable
         var log = new SqliteNotificationLog(_queue.Factory);
         var service = new NotificationService(
             Microsoft.Extensions.Options.Options.Create(options),
-            _queue.Store,
-            backend ?? new ListedPrinters(),
-            new SqliteUserStore(_queue.Factory),
+            new NotificationSources(
+                _queue.Store,
+                backend ?? new ListedPrinters(),
+                new SqliteUserStore(_queue.Factory),
+                new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { [HttpsCertificate.ConfigurationKey] = Path.Combine(Path.GetTempPath(), "none.crt") }).Build()),
             log,
             new NotificationDispatcher([channel], NullLogger<NotificationDispatcher>.Instance),
-            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { [HttpsCertificate.ConfigurationKey] = Path.Combine(Path.GetTempPath(), "none.crt") }).Build(),
             _queue.Time,
             NullLogger<NotificationService>.Instance);
         return (service, log);

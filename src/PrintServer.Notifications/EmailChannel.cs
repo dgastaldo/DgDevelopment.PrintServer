@@ -17,7 +17,7 @@ public sealed class SmtpMailTransport : IMailTransport
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(message);
 
-        using var client = new SmtpClient(settings.Host, settings.Port) { EnableSsl = settings.UseStartTls, Timeout = 30_000 };
+        using var client = new SmtpClient(settings.Host, settings.Port) { EnableSsl = true, Timeout = 30_000 };
         if (!string.IsNullOrEmpty(settings.User))
         {
             client.Credentials = new NetworkCredential(settings.User, settings.Password);

@@ -55,9 +55,6 @@ public sealed class EmailOptions
 
     public int Port { get; set; } = 587;
 
-    /// <summary>STARTTLS on the port (587). Implicit TLS (465) is not supported.</summary>
-    public bool UseStartTls { get; set; } = true;
-
     public string? User { get; set; }
 
     public string? Password { get; set; }

@@ -11,18 +11,23 @@ using PrintServer.Core.Queue;
 
 namespace PrintServer.Notifications;
 
+/// <summary>Where the service looks: the queue, the printers, the users and the configuration (for the place of the certificate).</summary>
+public sealed record NotificationSources(IJobStore Jobs, IPrinterBackend Backend, IUserStore Users, IConfiguration Configuration);
+
 /// <summary>Looks at the queue, the printers and the certificate now and then and tells the administrator what is new.</summary>
 public sealed partial class NotificationService(
     IOptions<NotificationOptions> options,
-    IJobStore jobs,
-    IPrinterBackend backend,
-    IUserStore users,
+    NotificationSources sources,
     INotificationLog log,
     NotificationDispatcher dispatcher,
-    IConfiguration configuration,
     TimeProvider time,
     ILogger<NotificationService> logger)
 {
+    private readonly IJobStore jobs = sources.Jobs;
+    private readonly IPrinterBackend backend = sources.Backend;
+    private readonly IUserStore users = sources.Users;
+    private readonly IConfiguration configuration = sources.Configuration;
+
     private const int GiveUpAfter = 5;
     private const int Window = 50;
     private static readonly TimeSpan Keep = TimeSpan.FromDays(60);

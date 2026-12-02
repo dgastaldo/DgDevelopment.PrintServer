@@ -54,7 +54,7 @@ In the configuration file (`appsettings.json`), section `Notifications`:
 | `Webhook:Format` | `json` | `json` (everything in a JSON object), `text` (the message as the body and the title in the `Title` header: ntfy and similar), `slack` (Slack, Mattermost, Rocket.Chat) or `discord`. |
 | `Webhook:Secret` | none | If set, the body is signed with HMAC-SHA256 and the signature is in the header `X-PrintServer-Signature: sha256=…`, so the receiver can check who sent it. |
 | `Webhook:Headers` | none | Extra headers, for example `Authorization`. |
-| `Email:Host`, `Port`, `User`, `Password` | none, 587 | The SMTP server. It uses STARTTLS on the port (587); implicit TLS (465) is not supported. |
+| `Email:Host`, `Port`, `User`, `Password` | none, 587 | The SMTP server. It always uses STARTTLS on the port (587): the connection is encrypted and there is no way to turn that off, so a server that does not offer TLS (for example a plain relay on port 25) cannot be used; use the webhook then. Implicit TLS (465) is not supported. |
 | `Email:From`, `To`, `SubjectPrefix` | none, none, `[PrintServer]` | Sender, recipients (a list) and the start of the subject. |
 
 Keep the password and the secret out of files that others can read: use the environment variables (`Notifications__Email__Password=...`) or the permissions of the file.
