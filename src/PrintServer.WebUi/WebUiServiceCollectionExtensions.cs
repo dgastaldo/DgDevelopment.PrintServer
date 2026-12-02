@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using PrintServer.Core.Accounts;
 using PrintServer.WebUi.Authentication;
 
 namespace PrintServer.WebUi;
@@ -154,6 +155,8 @@ public static class WebUiServiceCollectionExtensions
         return options.LocalLogin ? CookieAuthenticationDefaults.AuthenticationScheme : OpenIdConnectDefaults.AuthenticationScheme;
     }
 
+    private const string BlockedReason = "printserver:blocked";
+
     internal static string SafeReturnUrl(string? returnUrl) =>
         !string.IsNullOrEmpty(returnUrl) && returnUrl[0] == '/' && (returnUrl.Length == 1 || (returnUrl[1] != '/' && returnUrl[1] != '\\'))
             ? returnUrl
@@ -192,15 +195,34 @@ public static class WebUiServiceCollectionExtensions
         oidc.TokenValidationParameters.NameClaimType = "name";
         oidc.Events = new OpenIdConnectEvents
         {
-            OnTokenValidated = context =>
+            OnTokenValidated = async context =>
             {
                 var permissions = AccessTokenPermissions.Read(context.TokenEndpointResponse?.AccessToken, options.PermissionClaim);
-                if (context.Principal?.Identity is ClaimsIdentity identity)
+                if (context.Principal?.Identity is ClaimsIdentity identity
+                    && !await IdentityUsers.ApplyAsync(
+                        identity,
+                        permissions,
+                        options,
+                        context.HttpContext.RequestServices.GetService<IExternalUserStore>(),
+                        context.HttpContext.RequestServices.GetRequiredService<TimeProvider>(),
+                        context.HttpContext.RequestAborted).ConfigureAwait(false))
                 {
-                    identity.AddClaims(permissions);
+                    context.Fail(BlockedReason);
+                }
+            },
+            OnRemoteFailure = async context =>
+            {
+                if (!string.Equals(context.Failure?.Message, BlockedReason, StringComparison.Ordinal))
+                {
+                    return;
                 }
 
-                return Task.CompletedTask;
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                context.Response.ContentType = "text/plain; charset=utf-8";
+                await context.Response.WriteAsync(
+                    "This user is blocked in PrintServer. / Questo utente \u00e8 bloccato in PrintServer.",
+                    context.HttpContext.RequestAborted).ConfigureAwait(false);
             },
         };
     }

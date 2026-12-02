@@ -78,6 +78,16 @@ sudo printserver user create daniele --superadmin
 | `user reset <name>` | New passphrase (the old one stops working and a lock is removed). |
 | `user list`, `user disable <name>`, `user enable <name>`, `user delete <name>` | List, block, unblock, remove. |
 
+#### Users of Identity in PrintServer
+
+The accounts of DgDevelopment Identity stay in Identity (creating or removing them, passwords and the permissions they get through roles and groups are done there), but PrintServer remembers each one the first time it signs in: the **Users** page (and `printserver user identity list`) shows them next to the local ones, marked **Identity**, with the permissions that come in the token and the permissions **added here**. An administrator can:
+
+- **add permissions here** (view, manage, add, admin): they count as if the token had them, from the next sign-in; this is how an Identity user is made administrator of PrintServer, for example to manage the local users;
+- **block** the user in PrintServer (he sees a message instead of the page; his account in Identity is not touched) and unblock him;
+- **forget** the user (he appears again at the next sign-in, with what the token gives).
+
+When both ways of signing in are on, the bar at the top shows whether the user came through **Identity** or is **local**. The last enabled administrator, local or from Identity, cannot be removed, blocked or demoted. The permissions of the token are those of the last sign-in: if you take `admin` away in Identity, PrintServer notices at the next sign-in.
+
 After five wrong passphrases the user is locked for 15 minutes, and an address that fails twenty times in ten minutes is blocked for the rest of the window. The session lasts 8 hours (`SessionLifetime`). The cookie is `HttpOnly` and gets the `Secure` flag when the page is reached over HTTPS: over plain HTTP the passphrase travels in the clear, so use the proxy with HTTPS for anything but a trusted network (see below).
 
 ### Without sign-in: read-only, from this machine only

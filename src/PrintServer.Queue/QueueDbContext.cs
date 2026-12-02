@@ -11,6 +11,8 @@ public sealed class QueueDbContext(DbContextOptions<QueueDbContext> options) : D
 
     public DbSet<UserEntity> Users => Set<UserEntity>();
 
+    public DbSet<ExternalUserEntity> ExternalUsers => Set<ExternalUserEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -38,6 +40,24 @@ public sealed class QueueDbContext(DbContextOptions<QueueDbContext> options) : D
             user.Property(u => u.Disabled).HasColumnName("disabled");
 
             user.HasIndex(u => u.Name).HasDatabaseName("ux_users_name").IsUnique();
+        });
+
+        modelBuilder.Entity<ExternalUserEntity>(user =>
+        {
+            user.ToTable("external_users");
+            user.HasKey(u => u.Id);
+
+            user.Property(u => u.Id).HasColumnName("id");
+            user.Property(u => u.Issuer).HasColumnName("issuer").IsRequired();
+            user.Property(u => u.Subject).HasColumnName("subject").IsRequired();
+            user.Property(u => u.Name).HasColumnName("name").UseCollation("NOCASE").IsRequired();
+            user.Property(u => u.TokenPermissions).HasColumnName("token_permissions");
+            user.Property(u => u.ExtraPermissions).HasColumnName("extra_permissions");
+            user.Property(u => u.Disabled).HasColumnName("disabled");
+            user.Property(u => u.FirstSeenAt).HasColumnName("first_seen_at").HasConversion(ticks);
+            user.Property(u => u.LastSeenAt).HasColumnName("last_seen_at").HasConversion(ticks);
+
+            user.HasIndex(u => new { u.Issuer, u.Subject }).HasDatabaseName("ux_external_users_subject").IsUnique();
         });
 
         modelBuilder.Entity<JobEntity>(job =>
