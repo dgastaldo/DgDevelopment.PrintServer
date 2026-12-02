@@ -40,13 +40,14 @@ Il segreto non va nel file di configurazione versionato: mettilo nel file di con
 
 1. Un client **riservato** (confidential) per PrintServer, con il suo segreto, su una piattaforma che inserisce i permessi nel token (`IdentityManaged`).
 2. Gli indirizzi di ritorno: `https://<host>/signin-oidc` e, per l'uscita, `https://<host>/signout-callback-oidc`.
-3. I tre permessi (nomi modificabili, vedi sotto) da assegnare a utenti, ruoli o gruppi:
+3. I permessi (nomi modificabili, vedi sotto) da assegnare a utenti, ruoli o gruppi:
 
 | Permesso | Predefinito | Cosa consente |
 |---|---|---|
 | Vedere | `printserver.view` | Entrare e vedere stato, elenco e dettaglio |
 | Gestire | `printserver.manage` | Riprovare e annullare i lavori |
 | Aggiungere | `printserver.add` | Aggiungere file dalla pagina |
+| Amministrare | `printserver.admin` | La pagina Utenti, per gestire gli utenti locali (solo con `LocalLogin`; gli utenti di Identity si gestiscono in Identity) |
 
 Basta uno dei tre per entrare nella pagina; ogni azione richiede il suo permesso (anche se qualcuno prova a chiamarla senza il pulsante). Assegna quindi `view` insieme agli altri.
 
