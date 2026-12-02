@@ -54,6 +54,7 @@ internal static class LocalLoginEndpoints
         AddPermission(claims, user.Permissions, UserPermissions.Manage, options.ManagePermission);
         AddPermission(claims, user.Permissions, UserPermissions.Add, options.AddPermission);
         AddPermission(claims, user.Permissions, UserPermissions.Admin, options.AdminPermission);
+        claims.Add(new Claim(WebUiPermissions.ProviderClaimType, WebUiPermissions.LocalProvider));
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "Local"));
     }
 

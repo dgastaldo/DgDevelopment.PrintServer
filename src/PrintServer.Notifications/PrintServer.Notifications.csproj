@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PrintServer.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PrintServer.Core\PrintServer.Core.csproj" />
+    <ProjectReference Include="..\PrintServer.Queue\PrintServer.Queue.csproj" />
+  </ItemGroup>
+
+</Project>

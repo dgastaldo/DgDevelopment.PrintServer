@@ -113,6 +113,47 @@ public sealed class WebUiTests : IDisposable
     }
 
     [Fact]
+    public async Task WithThePassphraseAndIdentityTogetherTheLoginPageOffersBothAndIdentitySignsIn()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"printserver-both-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.Combine(folder, "inbox"));
+        try
+        {
+            _idp.Permissions = ["printserver.view"];
+            using var app = Create(
+                IPAddress.Parse("10.1.2.3"),
+                oidc: true,
+                ("WebUi:LocalLogin", "true"),
+                ("Watcher:Path", Path.Combine(folder, "inbox")),
+                ("Queue:DatabasePath", Path.Combine(folder, "queue.db")));
+
+            var loginPage = await GetAsync(app, "/login");
+            var anonymous = await app.GetAsync(new Uri("/jobs", UriKind.Relative));
+            var challenge = await app.GetAsync(new Uri("/login/oidc?returnUrl=%2Fjobs", UriKind.Relative));
+
+            Assert.Contains("type=\"password\"", loginPage, StringComparison.Ordinal);
+            Assert.Contains("/login/oidc", loginPage, StringComparison.Ordinal);
+            Assert.Equal(HttpStatusCode.Redirect, anonymous.StatusCode);
+            Assert.StartsWith("/login", anonymous.Headers.Location!.OriginalString, StringComparison.Ordinal);
+            Assert.Equal(HttpStatusCode.Redirect, challenge.StatusCode);
+            Assert.StartsWith(FakeIdentityProvider.Issuer, challenge.Headers.Location!.OriginalString, StringComparison.Ordinal);
+
+            var authorize = await _idp.Client.GetAsync(challenge.Headers.Location);
+            var callback = await app.GetAsync(new Uri(authorize.Headers.Location!.PathAndQuery, UriKind.Relative));
+            var jobs = await app.GetAsync(new Uri("/jobs", UriKind.Relative));
+
+            Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
+            Assert.Equal("/jobs", callback.Headers.Location!.OriginalString);
+            Assert.Equal(HttpStatusCode.OK, jobs.StatusCode);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task BehindAReverseProxyTheForwardedSchemeAndHostAreUsed()
     {
         // What nginx does: it terminates HTTPS and calls the server over HTTP with Host and X-Forwarded-Proto.

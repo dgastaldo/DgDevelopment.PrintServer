@@ -1,5 +1,6 @@
 using PrintServer.Backends.Selection;
 using PrintServer.Conversion;
+using PrintServer.Notifications;
 using PrintServer.Host;
 using PrintServer.Queue;
 using PrintServer.Watching;
@@ -23,6 +24,7 @@ builder.Services.AddPrinterBackend(builder.Configuration);
 builder.Services.AddDocumentConversion(builder.Configuration);
 builder.Services.AddJobQueue(builder.Configuration);
 builder.Services.AddFolderWatcher(builder.Configuration);
+builder.Services.AddNotifications(builder.Configuration);
 builder.Services.AddWebUi(builder.Configuration);
 
 var app = builder.Build();
