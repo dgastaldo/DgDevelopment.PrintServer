@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using PrintServer.Backends.Selection;
 using PrintServer.Core.Accounts;
+using PrintServer.Core.Https;
 using PrintServer.Core.Printing;
 using PrintServer.Core.Queue;
 using PrintServer.Queue;
@@ -100,7 +101,8 @@ internal static class CommandHost
         var jobs = new JobCommandServices(
             provider.GetRequiredService<IJobStore>(),
             provider.GetRequiredService<JobAdministrator>(),
-            backend.ListPrintersAsync);
+            backend.ListPrintersAsync,
+            () => HttpsCertificate.Read(string.IsNullOrWhiteSpace(configuration[HttpsCertificate.ConfigurationKey]) ? HttpsCertificate.DefaultPath() : configuration[HttpsCertificate.ConfigurationKey]!));
         return await JobCommands.RunAsync(command, args[1..], jobs, Console.Out, Console.Error, CancellationToken.None).ConfigureAwait(false);
     }
 }

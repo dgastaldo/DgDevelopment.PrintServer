@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -82,6 +83,11 @@ internal sealed class WebUiEnvironment : IDisposable
             services.AddSingleton<IJobSubmitter>(new FolderJobSubmitter(Microsoft.Extensions.Options.Options.Create(new WatcherOptions { Path = _inbox })));
         }
 
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [PrintServer.Core.Https.HttpsCertificate.ConfigurationKey] = Path.Combine(_inbox, "no-certificate.crt") })
+            .Build());
+        services.AddSingleton<HttpsCertificateMonitor>();
         services.AddScoped<UiText>();
         services.AddScoped<QueueView>();
         services.AddScoped<WebUiActions>();

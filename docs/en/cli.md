@@ -19,7 +19,7 @@ The examples below use `printserver`.
 
 | Command | What it does |
 |---|---|
-| `status [--json]` | Jobs per state, and the printers with their state, problems and whether they have two-sided printing. |
+| `status [--json]` | Jobs per state, the printers with their state, problems and whether they have two-sided printing, and when the HTTPS certificate ends (if HTTPS is set up). |
 | `queue [--state <state>] [--search <text>] [--limit <n>] [--json]` | Lists the latest jobs (25 by default, up to 200) with the total. The states are `pending`, `converting`, `printing`, `awaiting-flip`, `completed`, `failed`, `stalled`, `cancelled`. |
 | `job <id> [--json]` | Every detail of a job: state, printer, options, attempts, times, error, folder and file. |
 | `retry <id>` | Puts a failed, stalled or cancelled job back in the queue (see [queue](queue.html)). |
