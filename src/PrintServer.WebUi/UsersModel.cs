@@ -117,20 +117,6 @@ public sealed class UsersModel(UserAdministration administration, UiText text)
         await ShowAsync(await administration.ForgetExternalAsync(user.Id, ct).ConfigureAwait(false), isNew: false, keepSecret: true, ct).ConfigureAwait(false);
     }
 
-    public string StateLabel(ExternalUser user)
-    {
-        ArgumentNullException.ThrowIfNull(user);
-
-        return text[user.Disabled ? "Users.Disabled" : "Users.Active"];
-    }
-
-    public static string StateClass(ExternalUser user)
-    {
-        ArgumentNullException.ThrowIfNull(user);
-
-        return user.Disabled ? "muted" : "ok";
-    }
-
     public string LastSeen(ExternalUser user)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -153,6 +139,13 @@ public sealed class UsersModel(UserAdministration administration, UiText text)
         return text[StateKey(user)];
     }
 
+    public string StateLabel(ExternalUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return text[user.Disabled ? "Users.Disabled" : "Users.Active"];
+    }
+
     public static string StateClass(LocalUser user)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -163,6 +156,13 @@ public sealed class UsersModel(UserAdministration administration, UiText text)
             UserState.Locked => "bad",
             _ => "ok",
         };
+    }
+
+    public static string StateClass(ExternalUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return user.Disabled ? "muted" : "ok";
     }
 
     public string LastLogin(LocalUser user)

@@ -19,17 +19,11 @@ internal static class PermissionNames
         return result;
     }
 
-    public static IEnumerable<string> ToValues(UserPermissions permissions, WebUiOptions options)
+    public static IReadOnlyList<string> ToValues(UserPermissions permissions, WebUiOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        foreach (var (flag, value) in Table(options))
-        {
-            if (permissions.HasFlag(flag))
-            {
-                yield return value;
-            }
-        }
+        return [.. Table(options).Where(item => permissions.HasFlag(item.Flag)).Select(item => item.Value)];
     }
 
     private static UserPermissions FlagOf(string value, WebUiOptions options) =>

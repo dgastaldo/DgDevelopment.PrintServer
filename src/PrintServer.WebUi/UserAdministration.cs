@@ -28,6 +28,8 @@ public sealed class UserAdministration(
 {
     private string NotFound => text["Users.Error.NotFound"];
 
+    private string LastAdmin => text["Users.Error.LastAdmin"];
+
     public bool LocalAvailable => options.Value.LocalLogin && services.GetService<LocalAccounts>() is not null && services.GetService<IUserStore>() is not null;
 
     public bool ExternalAvailable => options.Value.IsOidcConfigured && services.GetService<IExternalUserStore>() is not null;
@@ -102,7 +104,7 @@ public sealed class UserAdministration(
 
         if (!permissions.HasFlag(UserPermissions.Admin) && !await KeepsAnAdministratorAsync(store, user, ct).ConfigureAwait(false))
         {
-            return UserActionResult.Failure(text["Users.Error.LastAdmin"]);
+            return UserActionResult.Failure(LastAdmin);
         }
 
         return await store.SetPermissionsAsync(id, permissions, ct).ConfigureAwait(false)
@@ -126,7 +128,7 @@ public sealed class UserAdministration(
 
         if (disabled && !await KeepsAnAdministratorAsync(store, user, ct).ConfigureAwait(false))
         {
-            return UserActionResult.Failure(text["Users.Error.LastAdmin"]);
+            return UserActionResult.Failure(LastAdmin);
         }
 
         return await store.SetDisabledAsync(id, disabled, ct).ConfigureAwait(false)
@@ -150,7 +152,7 @@ public sealed class UserAdministration(
 
         if (!await KeepsAnAdministratorAsync(store, user, ct).ConfigureAwait(false))
         {
-            return UserActionResult.Failure(text["Users.Error.LastAdmin"]);
+            return UserActionResult.Failure(LastAdmin);
         }
 
         return await store.DeleteAsync(id, ct).ConfigureAwait(false)
@@ -218,7 +220,7 @@ public sealed class UserAdministration(
         var lostAdmin = !user.Disabled && user.Effective.HasFlag(UserPermissions.Admin) && !(user.TokenPermissions | extra).HasFlag(UserPermissions.Admin);
         if (lostAdmin && !await HasAnotherAdministratorAsync(user.Id, ct).ConfigureAwait(false))
         {
-            return UserActionResult.Failure(text["Users.Error.LastAdmin"]);
+            return UserActionResult.Failure(LastAdmin);
         }
 
         return await store.SetExtraPermissionsAsync(id, extra, ct).ConfigureAwait(false) ? UserActionResult.Success(user.Name) : UserActionResult.Failure(NotFound);
@@ -240,7 +242,7 @@ public sealed class UserAdministration(
 
         if (disabled && !await KeepsExternalAdministratorAsync(user, ct).ConfigureAwait(false))
         {
-            return UserActionResult.Failure(text["Users.Error.LastAdmin"]);
+            return UserActionResult.Failure(LastAdmin);
         }
 
         return await store.SetDisabledAsync(id, disabled, ct).ConfigureAwait(false) ? UserActionResult.Success(user.Name) : UserActionResult.Failure(NotFound);
@@ -262,7 +264,7 @@ public sealed class UserAdministration(
 
         if (!await KeepsExternalAdministratorAsync(user, ct).ConfigureAwait(false))
         {
-            return UserActionResult.Failure(text["Users.Error.LastAdmin"]);
+            return UserActionResult.Failure(LastAdmin);
         }
 
         return await store.DeleteAsync(id, ct).ConfigureAwait(false) ? UserActionResult.Success(user.Name) : UserActionResult.Failure(NotFound);
