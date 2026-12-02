@@ -53,7 +53,7 @@ jobs:
           mkdir -p dist
           if [ "${{ matrix.rid }}" = "win-x64" ]; then
             # The service installer travels with the binary: unzip into C:\ProgramData\PrintServer\current and run it.
-            cp deploy/service/install-service.ps1 deploy/service/https-setup.ps1 "out/printserver-${{ matrix.rid }}/"
+            cp deploy/service/install-service.ps1 deploy/service/https-setup.ps1 deploy/service/printserver.cmd "out/printserver-${{ matrix.rid }}/"
             cp deploy/packaging/windows/appsettings.json "out/printserver-${{ matrix.rid }}/appsettings.example.json"
             (cd out && zip -qr "../dist/printserver-${{ matrix.rid }}.zip" "printserver-${{ matrix.rid }}")
           else
@@ -191,6 +191,12 @@ jobs:
           foreach ($path in 'C:\Program Files\PrintServer\PrintServer.Host.exe', 'C:\ProgramData\PrintServer\appsettings.json', 'C:\ProgramData\PrintServer\inbox') {
             if (-not (Test-Path $path)) { throw "$path is missing after the install" }
           }
+          $cli = 'C:\Program Files\PrintServer\printserver.cmd'
+          if (-not (Test-Path $cli)) { throw "$cli is missing after the install" }
+          $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+          if ($machinePath -notlike '*C:\Program Files\PrintServer*') { throw 'The install folder is not in the PATH of the machine' }
+          $version = & cmd.exe /c "`"$cli`" version"
+          if ($version -notmatch '^\d+\.\d+\.\d+') { throw "printserver version printed '$version'" }
           $https = 'C:\Program Files\PrintServer\https-setup.ps1'
           if (-not (Test-Path $https)) { throw "$https is missing after the install" }
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $https setup -Hostname 'bad host' -CaUrl 'http://x' -Fingerprint 'zz'
@@ -202,6 +208,7 @@ jobs:
           if (Get-Service PrintServer -ErrorAction SilentlyContinue) { throw 'The service is still registered after the uninstall' }
           if (Test-Path 'C:\Program Files\PrintServer\PrintServer.Host.exe') { throw 'The binary is still there after the uninstall' }
           if (-not (Test-Path 'C:\ProgramData\PrintServer\appsettings.json')) { throw 'The configuration must survive the uninstall' }
+          if ([Environment]::GetEnvironmentVariable('Path', 'Machine') -like '*C:\Program Files\PrintServer*') { throw 'The install folder is still in the PATH after the uninstall' }
           exit 0
 
       - uses: actions/upload-artifact@v4
@@ -254,11 +261,14 @@ jobs:
           [ "${healthy:-0}" = 1 ] || { echo "The service did not answer /health"; sudo launchctl print system/com.printserver || true; tail -n 50 /var/log/printserver.log || true; exit 1; }
           sudo launchctl print system/com.printserver | grep -q "state = running"
           test -x /opt/printserver/current/PrintServer.Host
+          test -x /usr/local/bin/printserver
+          sudo /usr/local/bin/printserver version | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+'
           test -f "/Library/Application Support/PrintServer/appsettings.json"
           test -d /var/printserver/inbox
           sudo /opt/printserver/uninstall.sh
           if sudo launchctl print system/com.printserver >/dev/null 2>&1; then echo "The service is still loaded after the uninstall"; exit 1; fi
           test ! -e /opt/printserver
+          test ! -e /usr/local/bin/printserver
           test ! -e /Library/LaunchDaemons/com.printserver.plist
           test -f "/Library/Application Support/PrintServer/appsettings.json"
 

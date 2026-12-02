@@ -1,0 +1,22 @@
+#!/bin/sh
+# The PrintServer command line on macOS (status, queue, job, retry, cancel, continue, user, ...).
+# The service runs as root, so the command runs as root too and reads the same queue database and configuration:
+# "printserver status" (sudo asks for the password when needed).
+set -eu
+
+BIN=/opt/printserver/current/PrintServer.Host
+
+# "printserver https ..." sets up HTTPS (nginx and step-ca).
+if [ "${1:-}" = "https" ]; then
+  shift
+  if [ "$(id -u)" -ne 0 ]; then
+    exec sudo /opt/printserver/https-setup "$@"
+  fi
+  exec /opt/printserver/https-setup "$@"
+fi
+
+if [ "$(id -u)" -ne 0 ]; then
+  exec sudo "$BIN" "$@"
+fi
+
+exec "$BIN" "$@"

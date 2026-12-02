@@ -8,8 +8,10 @@ The same binary of the service (`PrintServer.Host`) is also a command line: with
 |---|---|
 | Linux, with the `.deb` or `.rpm` package | `sudo printserver <command>` (`/usr/bin/printserver` runs the binary as the `printserver` user) |
 | Linux, other installs | `sudo -u printserver env HOME=/var/lib/printserver /opt/printserver/current/PrintServer.Host <command>` |
-| macOS | `sudo /opt/printserver/current/PrintServer.Host <command>` |
-| Windows | from PowerShell as administrator: `& "C:\Program Files\PrintServer\PrintServer.Host.exe" <command>` |
+| macOS, with the `.pkg` package | `printserver <command>` (`/usr/local/bin/printserver` runs the binary as root, with `sudo`) |
+| macOS, other installs | `sudo /opt/printserver/current/PrintServer.Host <command>` |
+| Windows, with the MSI | from a Command Prompt or PowerShell opened as administrator (a new one after the install): `printserver <command>` (the install folder is in the `PATH`) |
+| Windows, with the zip | from PowerShell as administrator: `& "C:\ProgramData\PrintServer\current\PrintServer.Host.exe" <command>` |
 
 The examples below use `printserver`.
 
