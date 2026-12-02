@@ -110,7 +110,7 @@
   <data name="Error.NotFound" xml:space="preserve"><value>Pagina non trovata</value></data>
   <data name="Nav.Users" xml:space="preserve"><value>Utenti</value></data>
   <data name="Users.Title" xml:space="preserve"><value>Utenti</value></data>
-  <data name="Users.Unavailable" xml:space="preserve"><value>Gli utenti si gestiscono qui solo con l'accesso locale attivo (WebUi:LocalLogin).</value></data>
+  <data name="Users.Unavailable" xml:space="preserve"><value>Gli utenti si gestiscono qui quando l'accesso locale (WebUi:LocalLogin) o Identity è attivo.</value></data>
   <data name="Users.Create" xml:space="preserve"><value>Nuovo utente</value></data>
   <data name="Users.CreateButton" xml:space="preserve"><value>Crea</value></data>
   <data name="Users.Name" xml:space="preserve"><value>Nome</value></data>
@@ -139,4 +139,14 @@
   <data name="Users.Error.Exists" xml:space="preserve"><value>Esiste già un utente con quel nome.</value></data>
   <data name="Users.Error.NotFound" xml:space="preserve"><value>L'utente non esiste.</value></data>
   <data name="Users.Error.LastAdmin" xml:space="preserve"><value>Non resterebbe nessun amministratore attivo: rendi prima amministratore un altro utente.</value></data>
+  <data name="Users.Identity" xml:space="preserve"><value>Utenti di DgDevelopment Identity</value></data>
+  <data name="Users.IdentityNote" xml:space="preserve"><value>Questi account stanno in Identity: compaiono qui la prima volta che accedono. Qui puoi bloccarli in PrintServer e aggiungere permessi a quelli che dà il loro token.</value></data>
+  <data name="Users.FromIdentity" xml:space="preserve"><value>Da Identity</value></data>
+  <data name="Users.AddedHere" xml:space="preserve"><value>Aggiunti qui</value></data>
+  <data name="Users.Forget" xml:space="preserve"><value>Dimentica</value></data>
+  <data name="Users.ConfirmForget" xml:space="preserve"><value>Sì, dimentica</value></data>
+  <data name="Users.Local" xml:space="preserve"><value>locale</value></data>
+  <data name="Dashboard.CertificateOk" xml:space="preserve"><value>Certificato HTTPS valido fino al {0} ({1} giorni).</value></data>
+  <data name="Dashboard.CertificateSoon" xml:space="preserve"><value>Il certificato HTTPS scade tra {0} giorni ({1}): il rinnovo non ha funzionato. Controllalo con: sudo printserver https status</value></data>
+  <data name="Dashboard.CertificateExpired" xml:space="preserve"><value>Il certificato HTTPS è scaduto il {0}: rinnovalo con: sudo printserver https renew</value></data>
 </root>

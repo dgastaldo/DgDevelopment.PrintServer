@@ -28,7 +28,13 @@ public sealed class UserAdministration(
 {
     private string NotFound => text["Users.Error.NotFound"];
 
-    public bool Available => options.Value.LocalLogin && services.GetService<LocalAccounts>() is not null && services.GetService<IUserStore>() is not null;
+    private string LastAdmin => text["Users.Error.LastAdmin"];
+
+    public bool LocalAvailable => options.Value.LocalLogin && services.GetService<LocalAccounts>() is not null && services.GetService<IUserStore>() is not null;
+
+    public bool ExternalAvailable => options.Value.IsOidcConfigured && services.GetService<IExternalUserStore>() is not null;
+
+    public bool Available => LocalAvailable || ExternalAvailable;
 
     public async Task<IReadOnlyList<LocalUser>> ListAsync(CancellationToken ct)
     {
@@ -98,7 +104,7 @@ public sealed class UserAdministration(
 
         if (!permissions.HasFlag(UserPermissions.Admin) && !await KeepsAnAdministratorAsync(store, user, ct).ConfigureAwait(false))
         {
-            return UserActionResult.Failure(text["Users.Error.LastAdmin"]);
+            return UserActionResult.Failure(LastAdmin);
         }
 
         return await store.SetPermissionsAsync(id, permissions, ct).ConfigureAwait(false)
@@ -122,7 +128,7 @@ public sealed class UserAdministration(
 
         if (disabled && !await KeepsAnAdministratorAsync(store, user, ct).ConfigureAwait(false))
         {
-            return UserActionResult.Failure(text["Users.Error.LastAdmin"]);
+            return UserActionResult.Failure(LastAdmin);
         }
 
         return await store.SetDisabledAsync(id, disabled, ct).ConfigureAwait(false)
@@ -146,7 +152,7 @@ public sealed class UserAdministration(
 
         if (!await KeepsAnAdministratorAsync(store, user, ct).ConfigureAwait(false))
         {
-            return UserActionResult.Failure(text["Users.Error.LastAdmin"]);
+            return UserActionResult.Failure(LastAdmin);
         }
 
         return await store.DeleteAsync(id, ct).ConfigureAwait(false)
@@ -157,16 +163,138 @@ public sealed class UserAdministration(
     private static async Task<LocalUser?> FindAsync(IUserStore store, Guid id, CancellationToken ct) =>
         (await store.ListAsync(ct).ConfigureAwait(false)).FirstOrDefault(user => user.Id == id);
 
-    // True when the change leaves an enabled administrator: the user is not one, or another one is left.
-    private static async Task<bool> KeepsAnAdministratorAsync(IUserStore store, LocalUser user, CancellationToken ct)
+    // True when the change leaves an enabled administrator: the user is not one, or another one is left (local or from the identity provider).
+    private async Task<bool> KeepsAnAdministratorAsync(IUserStore store, LocalUser user, CancellationToken ct)
     {
         if (user.Disabled || !user.Permissions.HasFlag(UserPermissions.Admin))
         {
             return true;
         }
 
-        var users = await store.ListAsync(ct).ConfigureAwait(false);
-        return users.Any(other => other.Id != user.Id && !other.Disabled && other.Permissions.HasFlag(UserPermissions.Admin));
+        return await AnotherAdministratorAsync(store, user.Id, null, ct).ConfigureAwait(false);
+    }
+
+    private async Task<bool> AnotherAdministratorAsync(IUserStore localStore, Guid? exceptLocal, Guid? exceptExternal, CancellationToken ct)
+    {
+        var local = await localStore.ListAsync(ct).ConfigureAwait(false);
+        if (local.Any(other => other.Id != exceptLocal && !other.Disabled && other.Permissions.HasFlag(UserPermissions.Admin)))
+        {
+            return true;
+        }
+
+        var externalStore = services.GetService<IExternalUserStore>();
+        if (externalStore is null || !options.Value.IsOidcConfigured)
+        {
+            return false;
+        }
+
+        var external = await externalStore.ListAsync(ct).ConfigureAwait(false);
+        return external.Any(other => other.Id != exceptExternal && !other.Disabled && other.Effective.HasFlag(UserPermissions.Admin));
+    }
+
+    public async Task<IReadOnlyList<ExternalUser>> ListExternalAsync(CancellationToken ct)
+    {
+        var store = services.GetService<IExternalUserStore>();
+        if (store is null || !options.Value.IsOidcConfigured || !await IsAdminAsync().ConfigureAwait(false))
+        {
+            return [];
+        }
+
+        return await store.ListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<UserActionResult> SetExternalPermissionsAsync(Guid id, UserPermissions extra, CancellationToken ct)
+    {
+        var (store, error) = await PrepareExternalAsync().ConfigureAwait(false);
+        if (store is null)
+        {
+            return error!;
+        }
+
+        var user = (await store.ListAsync(ct).ConfigureAwait(false)).FirstOrDefault(other => other.Id == id);
+        if (user is null)
+        {
+            return UserActionResult.Failure(NotFound);
+        }
+
+        var lostAdmin = !user.Disabled && user.Effective.HasFlag(UserPermissions.Admin) && !(user.TokenPermissions | extra).HasFlag(UserPermissions.Admin);
+        if (lostAdmin && !await HasAnotherAdministratorAsync(user.Id, ct).ConfigureAwait(false))
+        {
+            return UserActionResult.Failure(LastAdmin);
+        }
+
+        return await store.SetExtraPermissionsAsync(id, extra, ct).ConfigureAwait(false) ? UserActionResult.Success(user.Name) : UserActionResult.Failure(NotFound);
+    }
+
+    public async Task<UserActionResult> SetExternalDisabledAsync(Guid id, bool disabled, CancellationToken ct)
+    {
+        var (store, error) = await PrepareExternalAsync().ConfigureAwait(false);
+        if (store is null)
+        {
+            return error!;
+        }
+
+        var user = (await store.ListAsync(ct).ConfigureAwait(false)).FirstOrDefault(other => other.Id == id);
+        if (user is null)
+        {
+            return UserActionResult.Failure(NotFound);
+        }
+
+        if (disabled && !await KeepsExternalAdministratorAsync(user, ct).ConfigureAwait(false))
+        {
+            return UserActionResult.Failure(LastAdmin);
+        }
+
+        return await store.SetDisabledAsync(id, disabled, ct).ConfigureAwait(false) ? UserActionResult.Success(user.Name) : UserActionResult.Failure(NotFound);
+    }
+
+    public async Task<UserActionResult> ForgetExternalAsync(Guid id, CancellationToken ct)
+    {
+        var (store, error) = await PrepareExternalAsync().ConfigureAwait(false);
+        if (store is null)
+        {
+            return error!;
+        }
+
+        var user = (await store.ListAsync(ct).ConfigureAwait(false)).FirstOrDefault(other => other.Id == id);
+        if (user is null)
+        {
+            return UserActionResult.Failure(NotFound);
+        }
+
+        if (!await KeepsExternalAdministratorAsync(user, ct).ConfigureAwait(false))
+        {
+            return UserActionResult.Failure(LastAdmin);
+        }
+
+        return await store.DeleteAsync(id, ct).ConfigureAwait(false) ? UserActionResult.Success(user.Name) : UserActionResult.Failure(NotFound);
+    }
+
+    private async Task<bool> KeepsExternalAdministratorAsync(ExternalUser user, CancellationToken ct) =>
+        user.Disabled || !user.Effective.HasFlag(UserPermissions.Admin) || await HasAnotherAdministratorAsync(user.Id, ct).ConfigureAwait(false);
+
+    private async Task<bool> HasAnotherAdministratorAsync(Guid exceptExternal, CancellationToken ct)
+    {
+        var localStore = services.GetService<IUserStore>();
+        if (localStore is not null && options.Value.LocalLogin)
+        {
+            return await AnotherAdministratorAsync(localStore, null, exceptExternal, ct).ConfigureAwait(false);
+        }
+
+        var externalStore = services.GetService<IExternalUserStore>();
+        return externalStore is not null
+            && (await externalStore.ListAsync(ct).ConfigureAwait(false)).Any(other => other.Id != exceptExternal && !other.Disabled && other.Effective.HasFlag(UserPermissions.Admin));
+    }
+
+    private async Task<(IExternalUserStore? Store, UserActionResult? Error)> PrepareExternalAsync()
+    {
+        if (!await IsAdminAsync().ConfigureAwait(false))
+        {
+            return (null, UserActionResult.Failure(text["Error.Denied"]));
+        }
+
+        var store = services.GetService<IExternalUserStore>();
+        return store is null || !options.Value.IsOidcConfigured ? (null, UserActionResult.Failure(text["Users.Unavailable"])) : (store, null);
     }
 
     private async Task<(LocalAccounts? Accounts, IUserStore? Store, UserActionResult? Error)> PrepareAsync()

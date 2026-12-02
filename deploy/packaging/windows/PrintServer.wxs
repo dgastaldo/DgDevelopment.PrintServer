@@ -75,6 +75,8 @@
               ResetPeriodInDays="1" />
         </ServiceInstall>
         <ServiceControl Id="PrintServerControl" Name="PrintServer" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+        <!-- The command line (printserver.cmd, copied from the publish folder with the other files) is found from any prompt. -->
+        <Environment Id="PrintServerPath" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="yes" Permanent="no" />
       </Component>
       <Files Include="$(SourceDir)\**">
         <Exclude Files="$(SourceDir)\PrintServer.Host.exe" />

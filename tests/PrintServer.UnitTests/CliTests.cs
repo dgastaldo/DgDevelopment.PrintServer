@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using PrintServer.Core.Printing;
+using PrintServer.Core.Https;
 using PrintServer.Core.Queue;
 using PrintServer.Host;
 using PrintServer.Queue;
@@ -33,6 +34,48 @@ public sealed class CliTests : IDisposable
         using var error = new StringWriter();
         var code = await JobCommands.RunAsync(command, args, services, output, error, CancellationToken.None);
         return (code, output.ToString(), error.ToString());
+    }
+
+    private async Task<(int Code, string Out)> StatusWithCertificateAsync(HttpsCertificateStatus? certificate, DateTimeOffset now, params string[] args)
+    {
+        var admin = new JobAdministrator(_h.Queue.Store, _h.Files, _h.Backend, NullLogger<JobAdministrator>.Instance);
+        var services = new JobCommandServices(_h.Queue.Store, admin, _h.Backend.ListPrintersAsync, () => certificate, new ManualTimeProvider(now));
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var code = await JobCommands.RunAsync("status", args, services, output, error, CancellationToken.None);
+        return (code, output.ToString());
+    }
+
+    private static readonly DateTimeOffset CertificateNow = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData(40, "valid until 2027-01-11 (40 days)")]
+    [InlineData(5, "the renewal did not work")]
+    [InlineData(-3, "EXPIRED on 2026-11-29")]
+    public async Task StatusShowsWhenTheHttpsCertificateEnds(int daysLeft, string expected)
+    {
+        var certificate = new HttpsCertificateStatus("printserver.lan", CertificateNow.AddDays(daysLeft));
+
+        var (code, output) = await StatusWithCertificateAsync(certificate, CertificateNow);
+
+        Assert.Equal(0, code);
+        Assert.Contains("HTTPS certificate", output, StringComparison.Ordinal);
+        Assert.Contains(expected, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StatusSaysNothingAboutHttpsWithoutACertificateAndPutsItInTheJson()
+    {
+        var (_, text) = await StatusWithCertificateAsync(null, CertificateNow);
+        var (_, none) = await StatusWithCertificateAsync(null, CertificateNow, "--json");
+        var (_, some) = await StatusWithCertificateAsync(new HttpsCertificateStatus("x", CertificateNow.AddDays(10)), CertificateNow, "--json");
+
+        Assert.DoesNotContain("HTTPS certificate", text, StringComparison.Ordinal);
+        using var withoutCertificate = JsonDocument.Parse(none);
+        using var withCertificate = JsonDocument.Parse(some);
+        Assert.Equal(JsonValueKind.Null, withoutCertificate.RootElement.GetProperty("httpsCertificate").ValueKind);
+        Assert.Equal(10, withCertificate.RootElement.GetProperty("httpsCertificate").GetProperty("daysLeft").GetInt32());
+        Assert.False(withCertificate.RootElement.GetProperty("httpsCertificate").GetProperty("expired").GetBoolean());
     }
 
     [Fact]

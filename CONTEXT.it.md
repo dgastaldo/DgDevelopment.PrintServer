@@ -109,6 +109,10 @@ Ogni voce è un ramo `feature/*` → `develop`:
 - [x] `network-access` — pagina raggiungibile solo dalla rete locale (reti del computer o `AllowedNetworks`), login obbligatorio, Continua da ogni computer consentito
 - [x] `cli` — `status`, `queue`, `job`, `retry`, `cancel`, `continue` e `user` dal binario del servizio (`sudo printserver …` con il `.deb`), `--json`
 - [x] `windows-https` — `https-setup.ps1` per Windows (nell'MSI e nello zip): un nginx per Windows privato avviato da un'attività pianificata, un certificato da step-ca, rinnovo giornaliero, ambiente del servizio e firewall; sono testati solo la sintassi, la validazione e la configurazione di nginx (niente provato su un Windows reale).
+- [x] `rpm-package` — `.rpm` per Fedora, RHEL e derivate (x86_64, aarch64), installato e rimosso in un container Fedora dalla CI; domande HTTPS su un terminale o da `https.conf`
+- [x] `users-page` — pagina `/users` per gli amministratori: crea, permessi, blocca, elimina, nuova passphrase; l'ultimo amministratore è protetto
+- [x] `msi-wizard` — l'MSI di Windows apre una procedura guidata la cui ultima pagina può avviare le domande HTTPS; proprietà `HTTPS_*` per le installazioni silenziose
+- [x] `notifications` — webhook (json, text/ntfy, slack, discord; firma HMAC facoltativa) ed email per lavori falliti o fermi, fogli da capovolgere, problemi delle stampanti, certificato HTTPS (e account bloccati, lavori completati su richiesta); ogni caso una sola volta, ricordato nel database; `printserver notify test`
 - [x] `deb-https` — il `.deb` può configurare nginx e un certificato HTTPS da step-ca (ACME) per la pagina web: domande di apt, `printserver https ...`, timer di rinnovo giornaliero
 
 ## Note per AI / LLM

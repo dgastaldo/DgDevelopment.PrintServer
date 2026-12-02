@@ -386,4 +386,160 @@ public sealed partial class UserAdministrationTests : IDisposable
         Assert.All(results, result => Assert.False(result.Succeeded));
         Assert.Single(await administrator.ListAsync(CancellationToken.None));
     }
+
+    private WebApplicationFactory<Program> CreateWithIdentity(bool localLogin)
+    {
+        var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("WebUi:Authority", "http://idp.test");
+            builder.UseSetting("WebUi:ClientId", "printserver-client");
+            builder.UseSetting("WebUi:ClientSecret", "secret");
+            builder.UseSetting("WebUi:RequireHttpsMetadata", "false");
+            builder.UseSetting("WebUi:LocalLogin", localLogin ? "true" : "false");
+            builder.UseSetting("Watcher:Path", Path.Combine(_folder, "inbox"));
+            builder.UseSetting("Queue:DatabasePath", Path.Combine(_folder, "queue.db"));
+        });
+        _factories.Add(factory);
+        return factory;
+    }
+
+    private static async Task<ExternalUser> SeenAsync(WebApplicationFactory<Program> factory, string subject, string name, UserPermissions fromToken)
+    {
+        var store = factory.Services.GetRequiredService<IExternalUserStore>();
+        return await store.RecordSignInAsync("http://idp.test", subject, name, fromToken, DateTimeOffset.UtcNow, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task AnAdministratorManagesTheUsersOfIdentityFromPrintServer()
+    {
+        var factory = CreateWithIdentity(localLogin: false);
+        var administration = AdministrationFor(factory, Admin);
+        var mario = await SeenAsync(factory, "u1", "Mario", UserPermissions.View);
+        await SeenAsync(factory, "u2", "Anna", UserPermissions.View | UserPermissions.Admin);
+
+        var added = await administration.SetExternalPermissionsAsync(mario.Id, UserPermissions.Add, CancellationToken.None);
+        var blocked = await administration.SetExternalDisabledAsync(mario.Id, true, CancellationToken.None);
+        var listed = await administration.ListExternalAsync(CancellationToken.None);
+        var forgotten = await administration.ForgetExternalAsync(mario.Id, CancellationToken.None);
+
+        Assert.False(administration.LocalAvailable);
+        Assert.True(administration.ExternalAvailable);
+        Assert.True(administration.Available);
+        Assert.True(added.Succeeded);
+        Assert.True(blocked.Succeeded);
+        Assert.Equal(UserPermissions.Add, listed.Single(user => user.Name == "Mario").ExtraPermissions);
+        Assert.True(listed.Single(user => user.Name == "Mario").Disabled);
+        Assert.True(forgotten.Succeeded);
+        Assert.Equal(["Anna"], (await administration.ListExternalAsync(CancellationToken.None)).Select(user => user.Name));
+    }
+
+    [Fact]
+    public async Task OnlyAnAdministratorCanChangeTheUsersOfIdentity()
+    {
+        var factory = CreateWithIdentity(localLogin: false);
+        var mario = await SeenAsync(factory, "u1", "Mario", UserPermissions.View);
+        var viewer = AdministrationFor(factory, "printserver.view");
+
+        var results = new[]
+        {
+            await viewer.SetExternalPermissionsAsync(mario.Id, UserPermissions.Admin, CancellationToken.None),
+            await viewer.SetExternalDisabledAsync(mario.Id, true, CancellationToken.None),
+            await viewer.ForgetExternalAsync(mario.Id, CancellationToken.None),
+        };
+
+        Assert.All(results, result => Assert.False(result.Succeeded));
+        Assert.Empty(await viewer.ListExternalAsync(CancellationToken.None));
+        Assert.Single(await factory.Services.GetRequiredService<IExternalUserStore>().ListAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ThePagesOfIdentityAreNotThereWithoutIdentityOrForAnUnknownUser()
+    {
+        var local = AdministrationFor(Create(), Admin);
+        var factory = CreateWithIdentity(localLogin: false);
+        var administration = AdministrationFor(factory, Admin);
+
+        var withoutIdentity = await local.SetExternalDisabledAsync(Guid.NewGuid(), true, CancellationToken.None);
+        var results = new[]
+        {
+            await administration.SetExternalPermissionsAsync(Guid.NewGuid(), UserPermissions.Admin, CancellationToken.None),
+            await administration.SetExternalDisabledAsync(Guid.NewGuid(), true, CancellationToken.None),
+            await administration.ForgetExternalAsync(Guid.NewGuid(), CancellationToken.None),
+        };
+
+        Assert.False(local.ExternalAvailable);
+        Assert.False(withoutIdentity.Succeeded);
+        Assert.All(results, result => Assert.False(result.Succeeded));
+    }
+
+    [Fact]
+    public async Task AdministratorsOfIdentityCountWhenAskingIfAnAdministratorIsLeft()
+    {
+        var factory = CreateWithIdentity(localLogin: true);
+        var administration = AdministrationFor(factory, Admin);
+        await administration.CreateAsync("boss", UserPermissions.View | UserPermissions.Admin, CancellationToken.None);
+        var boss = (await administration.ListAsync(CancellationToken.None)).Single();
+        var external = await SeenAsync(factory, "u1", "Anna", UserPermissions.View);
+        await administration.SetExternalPermissionsAsync(external.Id, UserPermissions.Admin, CancellationToken.None);
+
+        var deleted = await administration.DeleteAsync(boss.Id, CancellationToken.None);
+        var demoted = await administration.SetExternalPermissionsAsync(external.Id, UserPermissions.None, CancellationToken.None);
+        var blocked = await administration.SetExternalDisabledAsync(external.Id, true, CancellationToken.None);
+        var forgotten = await administration.ForgetExternalAsync(external.Id, CancellationToken.None);
+
+        Assert.True(deleted.Succeeded);
+        Assert.False(demoted.Succeeded);
+        Assert.False(blocked.Succeeded);
+        Assert.False(forgotten.Succeeded);
+        Assert.Single(await administration.ListExternalAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AnAdministratorOfTheTokenIsNotLostByTakingAwayWhatWasAddedHere()
+    {
+        var factory = CreateWithIdentity(localLogin: true);
+        var administration = AdministrationFor(factory, Admin);
+        var external = await SeenAsync(factory, "u1", "Anna", UserPermissions.View | UserPermissions.Admin);
+        await administration.SetExternalPermissionsAsync(external.Id, UserPermissions.Admin, CancellationToken.None);
+
+        var result = await administration.SetExternalPermissionsAsync(external.Id, UserPermissions.None, CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public async Task APageModelShowsAndChangesTheUsersOfIdentity()
+    {
+        var factory = CreateWithIdentity(localLogin: true);
+        var model = ModelFor(factory, Admin);
+        model.Name = "boss";
+        model.ToggleNew(UserPermissions.Admin, on: true);
+        await model.CreateAsync(CancellationToken.None);
+        var seen = await SeenAsync(factory, "u1", "Mario", UserPermissions.View);
+        await model.LoadAsync(CancellationToken.None);
+        var mario = Assert.Single(model.ExternalUsers);
+
+        await model.ToggleExternalPermissionAsync(mario, UserPermissions.Manage, on: true, CancellationToken.None);
+        mario = Assert.Single(model.ExternalUsers);
+        await model.ToggleExternalDisabledAsync(mario, CancellationToken.None);
+        mario = Assert.Single(model.ExternalUsers);
+        var label = model.StateLabel(mario);
+        var stateClass = UsersModel.StateClass(mario);
+        var fromIdentity = UsersModel.FromIdentity(mario);
+        var lastSeen = model.LastSeen(mario);
+        model.ConfirmForget = mario.Id;
+        await model.ForgetExternalAsync(mario, CancellationToken.None);
+
+        Assert.True(model.LocalAvailable);
+        Assert.True(model.ExternalAvailable);
+        Assert.Equal(seen.Id, mario.Id);
+        Assert.Equal(UserPermissions.Manage, mario.ExtraPermissions);
+        Assert.Equal("disabled", label);
+        Assert.Equal("muted", stateClass);
+        Assert.Equal("view", fromIdentity);
+        Assert.NotEmpty(lastSeen);
+        Assert.Null(model.ConfirmForget);
+        Assert.Empty(model.ExternalUsers);
+        Assert.Equal("-", UsersModel.FromIdentity(seen with { TokenPermissions = UserPermissions.None }));
+    }
 }

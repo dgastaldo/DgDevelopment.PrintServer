@@ -4,6 +4,13 @@ public static class WebUiPermissions
 {
     public const string ClaimType = "printserver:permission";
 
+    /// <summary>Which sign-in the user came through: <see cref="LocalProvider"/> or <see cref="IdentityProvider"/>.</summary>
+    public const string ProviderClaimType = "printserver:provider";
+
+    public const string LocalProvider = "local";
+
+    public const string IdentityProvider = "identity";
+
     public const string AccessPolicy = "WebUi.Access";
 
     public const string ManagePolicy = "WebUi.Manage";
