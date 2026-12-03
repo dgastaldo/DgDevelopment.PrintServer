@@ -1,7 +1,7 @@
 #!/bin/sh
 # HTTPS for the PrintServer page: nginx in front of the service, with a certificate from step-ca (ACME, http-01).
 #
-#   https-setup setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner acme] [--upstream http://127.0.0.1:5000]
+#   https-setup setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner <name>] [--upstream http://127.0.0.1:5000]
 #   https-setup ask        asks the questions on the terminal, then sets up (also: setup without options, on a terminal)
 #   https-setup auto       what the packages run after the install: the answers of https.conf if it says ENABLED=yes,
 #                          otherwise the questions when there is a terminal, otherwise only a hint
@@ -71,7 +71,7 @@ fail() { printf 'printserver https: %s\n' "$*" >&2; exit "${2:-1}"; }
 
 usage() {
   cat >&2 <<'USAGE'
-Usage: printserver https setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner acme] [--upstream http://127.0.0.1:5000]
+Usage: printserver https setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner <name>] [--upstream http://127.0.0.1:5000]
        printserver https ask            (asks the questions, then sets up)
        printserver https renew | status | remove [--purge]
 USAGE
@@ -219,9 +219,9 @@ cmd_ask() {
   prompt ask_host "Name of this computer for the HTTPS page (the one the other computers use)" "${default_host}"
   prompt ask_ca "Address of the step-ca (for example https://ca.example.lan:9000)" ""
   prompt ask_fingerprint "SHA-256 fingerprint of the root certificate of the step-ca (step certificate fingerprint root_ca.crt)" ""
-  prompt ask_provisioner "Name of the ACME provisioner of the step-ca" "acme"
+  prompt ask_provisioner "Name of the ACME provisioner of the step-ca (empty: ask the CA)" ""
   exec 3<&-
-  cmd_setup --hostname "${ask_host}" --ca-url "${ask_ca}" --fingerprint "${ask_fingerprint}" --provisioner "${ask_provisioner}"
+  cmd_setup --hostname "${ask_host}" --ca-url "${ask_ca}" --fingerprint "${ask_fingerprint}" ${ask_provisioner:+--provisioner "${ask_provisioner}"}
 }
 
 cmd_auto() {
@@ -230,11 +230,11 @@ cmd_auto() {
     return 0
   fi
   if [ -r "${ANSWERS}" ]; then
-    ENABLED=no HOSTNAME= CA_URL= FINGERPRINT= PROVISIONER=acme
+    ENABLED=no HOSTNAME= CA_URL= FINGERPRINT= PROVISIONER=
     # shellcheck disable=SC1090
     . "${ANSWERS}"
     if [ "${ENABLED}" = "yes" ]; then
-      cmd_setup --hostname "${HOSTNAME}" --ca-url "${CA_URL}" --fingerprint "${FINGERPRINT}" --provisioner "${PROVISIONER:-acme}"
+      cmd_setup --hostname "${HOSTNAME}" --ca-url "${CA_URL}" --fingerprint "${FINGERPRINT}" ${PROVISIONER:+--provisioner "${PROVISIONER}"}
       return 0
     fi
   fi
@@ -245,6 +245,33 @@ cmd_auto() {
   say "HTTPS is not set up. To do it: fill in ${ANSWERS} (ENABLED=yes) and run \"printserver https auto\", or run \"printserver https ask\"."
 }
 
+save_settings() {
+  mkdir -p "${CONF_DIR}"
+  {
+    printf "HOSTNAME_VALUE='%s'\n" "${HOSTNAME_VALUE}"
+    printf "CA_URL='%s'\n" "${CA_URL}"
+    printf "FINGERPRINT='%s'\n" "${FINGERPRINT}"
+    printf "PROVISIONER='%s'\n" "${PROVISIONER}"
+    printf "UPSTREAM='%s'\n" "${UPSTREAM}"
+  } > "${SETTINGS}"
+  chmod 0644 "${SETTINGS}"
+}
+
+# The names of the ACME provisioners of the CA, one per line (the CA lists its provisioners to anyone who trusts it).
+acme_provisioners() {
+  step ca provisioners 2>/dev/null | tr -d '\n\r\t ' | tr '{' '\n' | grep -E '"type":"ACME"' | sed -n 's/.*"name":"\([A-Za-z0-9._-]*\)".*/\1/p' || true
+}
+
+choose_provisioner() {
+  found="$(acme_provisioners)"
+  count="$(printf '%s\n' "${found}" | grep -c . || true)"
+  case "${count}" in
+    1) PROVISIONER="${found}"; say "ACME provisioner of the CA: ${PROVISIONER}" ;;
+    0) PROVISIONER="acme"; say "The CA did not list an ACME provisioner: trying the name ${PROVISIONER}. If it fails, add one to the CA (step ca provisioner add <name> --type ACME) or pass --provisioner <name>." ;;
+    *) fail "the CA has more than one ACME provisioner ($(printf '%s' "${found}" | tr '\n' ' ')): choose one with --provisioner <name>." 2 ;;
+  esac
+}
+
 cmd_setup() {
   if [ $# -eq 0 ] && tty_usable; then
     cmd_ask
@@ -253,7 +280,7 @@ cmd_setup() {
   HOSTNAME_VALUE=""
   CA_URL=""
   FINGERPRINT=""
-  PROVISIONER="acme"
+  PROVISIONER=""
   UPSTREAM="http://127.0.0.1:5000"
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -270,21 +297,13 @@ cmd_setup() {
   printf '%s' "${HOSTNAME_VALUE}" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$' || fail "the host name '${HOSTNAME_VALUE}' is not valid." 2
   printf '%s' "${CA_URL}" | grep -Eq '^https://[A-Za-z0-9._:-]+(/)?$' || fail "the CA address '${CA_URL}' must look like https://ca.example.lan:9000" 2
   printf '%s' "${FINGERPRINT}" | grep -Eq '^[0-9a-f]{64}$' || fail "the fingerprint of the CA must be 64 hexadecimal characters (step certificate fingerprint root_ca.crt)." 2
-  printf '%s' "${PROVISIONER}" | grep -Eq '^[A-Za-z0-9._-]+$' || fail "the provisioner name '${PROVISIONER}' is not valid." 2
+  [ -z "${PROVISIONER}" ] || printf '%s' "${PROVISIONER}" | grep -Eq '^[A-Za-z0-9._-]+$' || fail "the provisioner name '${PROVISIONER}' is not valid." 2
   printf '%s' "${UPSTREAM}" | grep -Eq '^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]+$' || fail "the address of the service must be a local one, like http://127.0.0.1:5000" 2
 
   need nginx "Install it with your package manager (sudo apt install nginx, sudo dnf install nginx, brew install nginx)."
   need step "Install step-cli (https://smallstep.com/docs/step-cli/installation) and run this again."
 
-  mkdir -p "${CONF_DIR}"
-  {
-    printf "HOSTNAME_VALUE='%s'\n" "${HOSTNAME_VALUE}"
-    printf "CA_URL='%s'\n" "${CA_URL}"
-    printf "FINGERPRINT='%s'\n" "${FINGERPRINT}"
-    printf "PROVISIONER='%s'\n" "${PROVISIONER}"
-    printf "UPSTREAM='%s'\n" "${UPSTREAM}"
-  } > "${SETTINGS}"
-  chmod 0644 "${SETTINGS}"
+  save_settings
 
   previous=""
   [ -f "${NGINX_SITE}" ] && previous="${NGINX_SITE}.previous" && cp -p "${NGINX_SITE}" "${previous}"
@@ -292,6 +311,11 @@ cmd_setup() {
   say "Trusting the CA ${CA_URL}"
   mkdir -p "${STEPPATH}"
   step ca bootstrap --ca-url "${CA_URL}" --fingerprint "${FINGERPRINT}" --force
+
+  if [ -z "${PROVISIONER}" ]; then
+    choose_provisioner
+    save_settings
+  fi
 
   if certificate_is_good; then
     say "The certificate for ${HOSTNAME_VALUE} is still good: not asking for a new one."

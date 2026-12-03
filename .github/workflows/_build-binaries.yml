@@ -224,13 +224,10 @@ jobs:
           if-no-files-found: ignore
 
   pkg:
-    name: pkg (${{ matrix.rid }})
+    name: pkg
     runs-on: macos-latest
     needs: publish
-    strategy:
-      fail-fast: true
-      matrix:
-        rid: [osx-arm64, osx-x64]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -238,21 +235,24 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: binary-${{ matrix.rid }}
+          pattern: binary-osx-*
           path: dist
+          merge-multiple: true
 
-      - name: Build the .pkg
+      - name: Build the .pkg of both architectures
         run: |
-          mkdir publish
-          tar -xzf "dist/printserver-${{ matrix.rid }}.tar.gz" -C publish --strip-components=1
           VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/PrintServer.Host/PrintServer.Host.csproj | head -1)"
-          deploy/packaging/macos/build-pkg.sh publish "$VERSION" "${{ matrix.rid }}" packages
+          for rid in osx-arm64 osx-x64; do
+            mkdir "publish-$rid"
+            tar -xzf "dist/printserver-$rid.tar.gz" -C "publish-$rid" --strip-components=1
+            deploy/packaging/macos/build-pkg.sh "publish-$rid" "$VERSION" "$rid" packages
+          done
+          ls packages
 
       # The runner is Apple silicon: only the arm64 package can be run here.
       - name: Install, check the service and uninstall
-        if: matrix.rid == 'osx-arm64'
         run: |
-          PKG="$(ls packages/*.pkg)"
+          PKG="$(ls packages/*arm64.pkg)"
           sudo installer -pkg "$PKG" -target /
           for attempt in $(seq 1 20); do
             if curl -fsS http://127.0.0.1:5000/health | grep -q '"status":"ok"'; then healthy=1; break; fi
@@ -274,7 +274,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: binary-pkg-${{ matrix.rid }}
+          name: binary-pkg
           path: packages/*.pkg
 
   checksums:
