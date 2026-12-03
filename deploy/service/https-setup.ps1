@@ -3,9 +3,9 @@
 HTTPS for the PrintServer page on Windows: a private nginx in front of the service, with a certificate from step-ca (ACME, http-01).
 
 .DESCRIPTION
-  https-setup.ps1 setup -Hostname <name> -CaUrl <https://ca:9000> -Fingerprint <sha256> [-Provisioner acme] [-Upstream http://127.0.0.1:5000] [-NginxDir <folder>] [-StepPath <step.exe>]
+  https-setup.ps1 setup -Hostname <name> -CaUrl <https://ca:9000> -Fingerprint <sha256> [-Provisioner <name>] [-Duration 2160h] [-Upstream http://127.0.0.1:5000] [-NginxDir <folder>] [-StepPath <step.exe>]
   https-setup.ps1 ask        asks the questions on the console (also: setup without options, on a console)
-  https-setup.ps1 renew      renews the certificate when it is close to its end (a daily scheduled task runs it)
+  https-setup.ps1 renew      renews the certificate when it is close to its end (a scheduled task runs it every six hours)
   https-setup.ps1 status
   https-setup.ps1 remove [-Purge]
 
@@ -26,7 +26,8 @@ param(
     [string]$Hostname,
     [string]$CaUrl,
     [string]$Fingerprint,
-    [string]$Provisioner = 'acme',
+    [string]$Provisioner = '',
+    [string]$Duration = '2160h',
     [string]$Upstream = 'http://127.0.0.1:5000',
     [string]$NginxDir,
     [string]$StepPath,
@@ -65,7 +66,7 @@ function Stop-Setup([string]$Text, [int]$Code = 1) {
 # Asks Windows for administrator rights (the UAC prompt) and runs this script again in a new window with the same options.
 function Start-Elevated($Bound) {
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $PSCommandPath + '"'), $Command, '-Elevated')
-    foreach ($name in 'Hostname', 'CaUrl', 'Fingerprint', 'Provisioner', 'Upstream', 'NginxDir', 'StepPath') {
+    foreach ($name in 'Hostname', 'CaUrl', 'Fingerprint', 'Provisioner', 'Duration', 'Upstream', 'NginxDir', 'StepPath') {
         if ($Bound.ContainsKey($name)) { $arguments += @("-$name", ('"' + $Bound[$name] + '"')) }
     }
     if ($Purge) { $arguments += '-Purge' }
@@ -73,12 +74,13 @@ function Start-Elevated($Bound) {
 }
 
 function Test-Parameters {
-    param([string]$Hostname, [string]$CaUrl, [string]$Fingerprint, [string]$Provisioner, [string]$Upstream)
+    param([string]$Hostname, [string]$CaUrl, [string]$Fingerprint, [string]$Provisioner, [string]$Upstream, [string]$Duration = '')
     $errors = @()
     if ($Hostname -notmatch '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$') { $errors += "the host name '$Hostname' is not valid." }
     if ($CaUrl -notmatch '^https://[A-Za-z0-9._:-]+/?$') { $errors += "the CA address '$CaUrl' must look like https://ca.example.lan:9000" }
     if ($Fingerprint -notmatch '^[0-9a-f]{64}$') { $errors += 'the fingerprint of the CA must be 64 hexadecimal characters (step certificate fingerprint root_ca.crt).' }
-    if ($Provisioner -notmatch '^[A-Za-z0-9._-]+$') { $errors += "the provisioner name '$Provisioner' is not valid." }
+    if ($Provisioner -and $Provisioner -notmatch '^[A-Za-z0-9._-]+$') { $errors += "the provisioner name '$Provisioner' is not valid." }
+    if ($Duration -and $Duration -notmatch '^[0-9]+h$') { $errors += "the duration '$Duration' must be a number of hours, like 2160h (90 days)." }
     if ($Upstream -notmatch '^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]+$') { $errors += 'the address of the service must be a local one, like http://127.0.0.1:5000' }
     return $errors
 }
@@ -195,7 +197,9 @@ function Find-Step([string]$Explicit) {
 
 function Read-Settings {
     if (-not (Test-Path -LiteralPath $Settings)) { Stop-Setup "HTTPS is not set up (no $Settings). Run: https-setup.ps1 setup ..." }
-    return (Get-Content -LiteralPath $Settings -Raw | ConvertFrom-Json)
+    $values = Get-Content -LiteralPath $Settings -Raw | ConvertFrom-Json
+    if (-not $values.PSObject.Properties['Duration']) { $values | Add-Member -NotePropertyName Duration -NotePropertyValue '2160h' }
+    return $values
 }
 
 function Invoke-Native {
@@ -307,9 +311,40 @@ function Test-CertificateGood([string]$Step) {
     return ($LASTEXITCODE -ne 0)
 }
 
+# The names of the ACME provisioners of the CA (it lists them to anyone who trusts it).
+function Get-AcmeProvisioners([string]$Step) {
+    $env:STEPPATH = $StepHome
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $text = (& $Step ca provisioners 2>$null | Out-String)
+        return @(($text | ConvertFrom-Json) | Where-Object { $_.type -eq 'ACME' } | ForEach-Object { $_.name })
+    } catch {
+        return @()
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+}
+
+function Select-Provisioner([string]$Step) {
+    $names = @(Get-AcmeProvisioners $Step)
+    if ($names.Count -eq 1) { Show-Info "ACME provisioner of the CA: $($names[0])"; return $names[0] }
+    if ($names.Count -eq 0) {
+        Show-Info 'The CA did not list an ACME provisioner: trying the name acme. If it fails, add one to the CA (step ca provisioner add <name> --type ACME) or pass -Provisioner <name>.'
+        return 'acme'
+    }
+    Stop-Setup "the CA has more than one ACME provisioner ($($names -join ' ')): choose one with -Provisioner <name>." 2
+}
+
 function Request-Certificate([string]$Step, $Values) {
     $env:STEPPATH = $StepHome
-    $code = Invoke-Native $Step @('ca', 'certificate', $Values.Hostname, "$Certificate.new", "$PrivateKey.new", '--provisioner', $Values.Provisioner, '--webroot', $Webroot, '--force')
+    $arguments = @('ca', 'certificate', $Values.Hostname, "$Certificate.new", "$PrivateKey.new", '--provisioner', $Values.Provisioner, '--webroot', $Webroot, '--force')
+    $code = 1
+    if ($Values.Duration) { $code = Invoke-Native $Step ($arguments + @('--not-after', $Values.Duration)) }
+    if ($code -ne 0) {
+        if ($Values.Duration) { Show-Info "The CA did not give a certificate of $($Values.Duration): asking for the duration it chooses. To allow longer ones set maxTLSCertDuration and defaultTLSCertDuration in the claims of the provisioner $($Values.Provisioner) in ca.json." }
+        $code = Invoke-Native $Step $arguments
+    }
     if ($code -ne 0) { return $false }
     Move-Item -LiteralPath "$Certificate.new" -Destination $Certificate -Force
     Move-Item -LiteralPath "$PrivateKey.new" -Destination $PrivateKey -Force
@@ -325,8 +360,7 @@ function Read-HttpsAnswers {
     if (-not $name) { $name = $defaultName }
     $url = Read-Host 'Address of the step-ca (for example https://ca.example.lan:9000)'
     $print = Read-Host 'SHA-256 fingerprint of the root certificate of the step-ca (step certificate fingerprint root_ca.crt)'
-    $prov = Read-Host 'Name of the ACME provisioner of the step-ca [acme]'
-    if (-not $prov) { $prov = 'acme' }
+    $prov = Read-Host 'Name of the ACME provisioner of the step-ca (empty: ask the CA)'
     return [pscustomobject]@{ Hostname = $name; CaUrl = $url; Fingerprint = $print; Provisioner = $prov }
 }
 
@@ -360,7 +394,7 @@ function Invoke-Setup {
     $answers = Get-SetupAnswers
     if (-not $answers) { Show-Info 'HTTPS skipped. You can do it later with: https-setup.ps1 ask'; return }
     $fingerprintValue = ($answers.Fingerprint -replace '[: ]', '').ToLowerInvariant()
-    $problems = Test-Parameters -Hostname $answers.Hostname -CaUrl $answers.CaUrl -Fingerprint $fingerprintValue -Provisioner $answers.Provisioner -Upstream $Upstream
+    $problems = Test-Parameters -Hostname $answers.Hostname -CaUrl $answers.CaUrl -Fingerprint $fingerprintValue -Provisioner $answers.Provisioner -Upstream $Upstream -Duration $Duration
     if ($problems.Count -gt 0) { Stop-Setup ($problems -join ' ') 2 }
 
     $nginx = Find-Nginx $NginxDir
@@ -368,13 +402,18 @@ function Invoke-Setup {
     $step = Find-Step $StepPath
     if (-not $step) { Stop-Setup 'step not found. Install it with: winget install Smallstep.step (then open a new PowerShell) and run this again, or pass -StepPath.' }
 
-    $values = [pscustomobject]@{ Hostname = $answers.Hostname; CaUrl = $answers.CaUrl; Fingerprint = $fingerprintValue; Provisioner = $answers.Provisioner; Upstream = $Upstream; NginxExe = $nginx }
+    $values = [pscustomobject]@{ Hostname = $answers.Hostname; CaUrl = $answers.CaUrl; Fingerprint = $fingerprintValue; Provisioner = $answers.Provisioner; Duration = $Duration; Upstream = $Upstream; NginxExe = $nginx }
     Initialize-NginxFolders
     $values | ConvertTo-Json | Set-Content -LiteralPath $Settings -Encoding Ascii
 
     Show-Info "Trusting the CA $($values.CaUrl)"
     $env:STEPPATH = $StepHome
     if ((Invoke-Native $step @('ca', 'bootstrap', '--ca-url', $values.CaUrl, '--fingerprint', $fingerprintValue, '--force')) -ne 0) { Stop-Setup 'the CA could not be trusted (check the address and the fingerprint).' }
+
+    if (-not $values.Provisioner) {
+        $values.Provisioner = Select-Provisioner $step
+        $values | ConvertTo-Json | Set-Content -LiteralPath $Settings -Encoding Ascii
+    }
 
     Register-NginxTask $nginx
     Request-FirstCertificate $nginx $step $values
