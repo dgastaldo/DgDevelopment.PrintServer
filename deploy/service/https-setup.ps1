@@ -263,7 +263,7 @@ function Register-NginxTask([string]$Exe) {
 function Register-RenewTask {
     $script = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Path }
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -File "' + $script + '" renew')
-    $trigger = New-ScheduledTaskTrigger -Daily -At '03:17'
+    $trigger = New-ScheduledTaskTrigger -Once -At '03:17' -RepetitionInterval (New-TimeSpan -Hours 6) -RepetitionDuration (New-TimeSpan -Days 3650)
     $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
     $taskSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
     Register-ScheduledTask -TaskName $RenewTask -Action $action -Trigger $trigger -Principal $principal -Settings $taskSettings -Force | Out-Null

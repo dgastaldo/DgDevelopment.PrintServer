@@ -706,7 +706,7 @@ public sealed class HttpsSetupTests : IDisposable
         var renew = await File.ReadAllTextAsync(RenewPlist);
         Assert.Contains("<string>com.printserver.https-renew</string>", renew, StringComparison.Ordinal);
         Assert.Contains("<string>renew</string>", renew, StringComparison.Ordinal);
-        Assert.Contains("<key>StartCalendarInterval</key>", renew, StringComparison.Ordinal);
+        Assert.Contains("<key>StartInterval</key>", renew, StringComparison.Ordinal);
         Assert.Contains(ScriptPath, renew, StringComparison.Ordinal);
     }
 

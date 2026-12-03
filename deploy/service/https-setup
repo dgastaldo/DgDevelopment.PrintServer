@@ -5,7 +5,7 @@
 #   https-setup ask        asks the questions on the terminal, then sets up (also: setup without options, on a terminal)
 #   https-setup auto       what the packages run after the install: the answers of https.conf if it says ENABLED=yes,
 #                          otherwise the questions when there is a terminal, otherwise only a hint
-#   https-setup renew      renews the certificate when it is close to its end (run every day by a timer)
+#   https-setup renew      renews the certificate when it is close to its end (run every six hours by a timer)
 #   https-setup status
 #   https-setup remove [--purge]
 #
@@ -378,13 +378,8 @@ configure_service() {
     <string>${SELF}</string>
     <string>renew</string>
   </array>
-  <key>StartCalendarInterval</key>
-  <dict>
-    <key>Hour</key>
-    <integer>3</integer>
-    <key>Minute</key>
-    <integer>30</integer>
-  </dict>
+  <key>StartInterval</key>
+  <integer>21600</integer>
   <key>StandardOutPath</key>
   <string>/var/log/printserver-https-renew.log</string>
   <key>StandardErrorPath</key>

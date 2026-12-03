@@ -4,15 +4,25 @@ using System.Security.Cryptography.X509Certificates;
 namespace PrintServer.Core.Https;
 
 /// <summary>The certificate that nginx shows (put there by <c>https-setup</c>): when it ends, so that a renewal that failed is seen before the browsers complain.</summary>
-public sealed record HttpsCertificateStatus(string Subject, DateTimeOffset NotAfter)
+public sealed record HttpsCertificateStatus(string Subject, DateTimeOffset NotAfter, DateTimeOffset? NotBefore = null)
 {
     public const int WarningDays = 14;
+
+    /// <summary>How long before the end the warning starts: fourteen days, or a quarter of the life of a certificate that lives less than that (the renewal starts at a third, so the warning means that it did not work).</summary>
+    public TimeSpan WarningWindow
+    {
+        get
+        {
+            var window = TimeSpan.FromDays(WarningDays);
+            return NotBefore is { } start && NotAfter > start ? TimeSpan.FromTicks(Math.Min(window.Ticks, (NotAfter - start).Ticks / 4)) : window;
+        }
+    }
 
     public int DaysLeft(DateTimeOffset now) => (int)Math.Floor((NotAfter - now).TotalDays);
 
     public bool IsExpired(DateTimeOffset now) => NotAfter <= now;
 
-    public bool EndsSoon(DateTimeOffset now) => DaysLeft(now) < WarningDays;
+    public bool EndsSoon(DateTimeOffset now) => NotAfter - now < WarningWindow;
 }
 
 public static class HttpsCertificate
@@ -48,7 +58,7 @@ public static class HttpsCertificate
             }
 
             using var certificate = X509CertificateLoader.LoadCertificateFromFile(path);
-            return new HttpsCertificateStatus(certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: false), new DateTimeOffset(certificate.NotAfter.ToUniversalTime(), TimeSpan.Zero));
+            return new HttpsCertificateStatus(certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: false), new DateTimeOffset(certificate.NotAfter.ToUniversalTime(), TimeSpan.Zero), new DateTimeOffset(certificate.NotBefore.ToUniversalTime(), TimeSpan.Zero));
         }
         catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException)
         {
