@@ -37,7 +37,7 @@ case "$1" in
         db_get printserver/provisioner && https_provisioner="${RET}"
         if ! /usr/lib/printserver/https-setup setup \
             --hostname "${https_host:-}" --ca-url "${https_ca:-}" --fingerprint "${https_fingerprint:-}" \
-            --provisioner "${https_provisioner:-acme}"; then
+            ${https_provisioner:+--provisioner "${https_provisioner}"}; then
           echo "PrintServer: the HTTPS setup did not finish. Fix what is said above and run: sudo printserver https setup --hostname <name> --ca-url <url> --fingerprint <sha256>" >&2
         fi
       fi
