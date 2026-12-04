@@ -60,7 +60,7 @@ jobs:
             tar -czf "dist/printserver-${{ matrix.rid }}.tar.gz" -C out "printserver-${{ matrix.rid }}"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-${{ matrix.rid }}
           path: dist/*
@@ -90,7 +90,7 @@ jobs:
           VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/PrintServer.Host/PrintServer.Host.csproj | head -1)"
           deploy/packaging/deb/build-deb.sh publish "$VERSION" "${{ matrix.rid }}" packages
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-deb-${{ matrix.rid }}
           path: packages/*.deb
@@ -141,7 +141,7 @@ jobs:
             test -f /etc/printserver/appsettings.json
           '
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-rpm-${{ matrix.rid }}
           path: packages/*.rpm
@@ -211,12 +211,12 @@ jobs:
           if ([Environment]::GetEnvironmentVariable('Path', 'Machine') -like '*C:\Program Files\PrintServer*') { throw 'The install folder is still in the PATH after the uninstall' }
           exit 0
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-msi
           path: packages/*.msi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: msi-logs
@@ -272,7 +272,7 @@ jobs:
           test ! -e /Library/LaunchDaemons/com.printserver.plist
           test -f "/Library/Application Support/PrintServer/appsettings.json"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-pkg
           path: packages/*.pkg
@@ -290,7 +290,7 @@ jobs:
       - name: Compute SHA256SUMS
         run: cd dist && sha256sum printserver-* dgdev.printserver_* dgdev.printserver-* DgDev.PrintServer-* > SHA256SUMS
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binaries
           path: dist/*
