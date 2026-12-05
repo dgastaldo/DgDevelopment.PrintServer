@@ -60,7 +60,7 @@ jobs:
             tar -czf "dist/printserver-${{ matrix.rid }}.tar.gz" -C out "printserver-${{ matrix.rid }}"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-${{ matrix.rid }}
           path: dist/*
@@ -90,7 +90,7 @@ jobs:
           VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/PrintServer.Host/PrintServer.Host.csproj | head -1)"
           deploy/packaging/deb/build-deb.sh publish "$VERSION" "${{ matrix.rid }}" packages
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-deb-${{ matrix.rid }}
           path: packages/*.deb
@@ -141,7 +141,7 @@ jobs:
             test -f /etc/printserver/appsettings.json
           '
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-rpm-${{ matrix.rid }}
           path: packages/*.rpm
@@ -211,12 +211,12 @@ jobs:
           if ([Environment]::GetEnvironmentVariable('Path', 'Machine') -like '*C:\Program Files\PrintServer*') { throw 'The install folder is still in the PATH after the uninstall' }
           exit 0
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-msi
           path: packages/*.msi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: msi-logs
@@ -224,13 +224,10 @@ jobs:
           if-no-files-found: ignore
 
   pkg:
-    name: pkg (${{ matrix.rid }})
+    name: pkg
     runs-on: macos-latest
     needs: publish
-    strategy:
-      fail-fast: true
-      matrix:
-        rid: [osx-arm64, osx-x64]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -238,21 +235,24 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: binary-${{ matrix.rid }}
+          pattern: binary-osx-*
           path: dist
+          merge-multiple: true
 
-      - name: Build the .pkg
+      - name: Build the .pkg of both architectures
         run: |
-          mkdir publish
-          tar -xzf "dist/printserver-${{ matrix.rid }}.tar.gz" -C publish --strip-components=1
           VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/PrintServer.Host/PrintServer.Host.csproj | head -1)"
-          deploy/packaging/macos/build-pkg.sh publish "$VERSION" "${{ matrix.rid }}" packages
+          for rid in osx-arm64 osx-x64; do
+            mkdir "publish-$rid"
+            tar -xzf "dist/printserver-$rid.tar.gz" -C "publish-$rid" --strip-components=1
+            deploy/packaging/macos/build-pkg.sh "publish-$rid" "$VERSION" "$rid" packages
+          done
+          ls packages
 
       # The runner is Apple silicon: only the arm64 package can be run here.
       - name: Install, check the service and uninstall
-        if: matrix.rid == 'osx-arm64'
         run: |
-          PKG="$(ls packages/*.pkg)"
+          PKG="$(ls packages/*arm64.pkg)"
           sudo installer -pkg "$PKG" -target /
           for attempt in $(seq 1 20); do
             if curl -fsS http://127.0.0.1:5000/health | grep -q '"status":"ok"'; then healthy=1; break; fi
@@ -272,9 +272,9 @@ jobs:
           test ! -e /Library/LaunchDaemons/com.printserver.plist
           test -f "/Library/Application Support/PrintServer/appsettings.json"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: binary-pkg-${{ matrix.rid }}
+          name: binary-pkg
           path: packages/*.pkg
 
   checksums:
@@ -290,7 +290,7 @@ jobs:
       - name: Compute SHA256SUMS
         run: cd dist && sha256sum printserver-* dgdev.printserver_* dgdev.printserver-* DgDev.PrintServer-* > SHA256SUMS
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binaries
           path: dist/*

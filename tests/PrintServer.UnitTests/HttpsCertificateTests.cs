@@ -57,6 +57,37 @@ public sealed class HttpsCertificateTests : IDisposable
     }
 
     [Theory]
+    [InlineData(23, false)]
+    [InlineData(5, true)]
+    [InlineData(1, true)]
+    public void ACertificateOfOneDayWarnsOnlyInItsLastQuarter(int hoursLeft, bool soon)
+    {
+        var end = Now.AddHours(hoursLeft);
+        var status = new HttpsCertificateStatus("x", end, end.AddDays(-1));
+
+        Assert.Equal(TimeSpan.FromHours(6), status.WarningWindow);
+        Assert.Equal(soon, status.EndsSoon(Now));
+    }
+
+    [Fact]
+    public void ALongCertificateKeepsTheFourteenDaysWindow()
+    {
+        var status = new HttpsCertificateStatus("x", Now.AddDays(80), Now.AddDays(-10));
+
+        Assert.Equal(TimeSpan.FromDays(14), status.WarningWindow);
+    }
+
+    [Fact]
+    public void TheFileGivesTheStartToo()
+    {
+        var path = WriteCertificate("c.crt", Now.AddDays(30));
+
+        var status = HttpsCertificate.Read(path)!;
+
+        Assert.Equal(Now.AddDays(-60).ToUnixTimeSeconds(), status.NotBefore!.Value.ToUnixTimeSeconds());
+    }
+
+    [Theory]
     [InlineData(13, true, false)]
     [InlineData(14, false, false)]
     [InlineData(1, true, false)]

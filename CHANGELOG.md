@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.14.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.13.0...server-v1.14.0) (2026-12-05)
+
+
+### Features
+
+* ask the CA for a 90 day certificate ([b5c3c98](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/b5c3c98da2c09f5d40580814f101b841743d8f42))
+* the Windows setup reads the provisioner from the CA and asks for a 90 day certificate ([1e7b37f](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/1e7b37f79bdabbd95de6c73aa5eb925178339306))
+
+
+### Bug Fixes
+
+* ask for a 90 day certificate and keep short ones safe ([6b42475](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/6b42475f93dcef6a3514d0fbe9c9de53fbab3f15))
+* ask the CA for its ACME provisioner and build both .pkg in one job ([40bd1ed](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/40bd1ed7d8705cac9bae81c0c8a414acdd710ed3))
+* ask the CA for its ACME provisioner and build both .pkg in one job ([00666b3](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/00666b36a2b4cc741528e6bdb973bbc31e957963))
+* warn about a short certificate only when its renewal is late and renew every six hours ([87eefbb](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/87eefbbc1bc6e9ad882edc830d7536635fed3be0))
+
 ## [1.13.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.12.0...server-v1.13.0) (2026-12-02)
 
 

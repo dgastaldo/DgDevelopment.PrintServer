@@ -162,7 +162,7 @@ public sealed class RpmPackageTests : IDisposable
 
         Assert.Equal(0, syntax);
         Assert.Equal(0, code);
-        Assert.Equal("no|acme", output.Trim());
+        Assert.Equal("no|", output.Trim());
     }
 
     [Fact]
