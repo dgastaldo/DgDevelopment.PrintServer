@@ -42,6 +42,8 @@ jobs:
           global-json-file: global.json
 
       - name: Publish
+        env:
+          NUGET_GITHUB_TOKEN: ${{ secrets.NUGET_GITHUB_TOKEN }}
         run: >
           dotnet publish src/PrintServer.Host/PrintServer.Host.csproj
           -c Release -r ${{ matrix.rid }} --self-contained
