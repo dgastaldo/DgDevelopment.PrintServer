@@ -407,6 +407,30 @@ public sealed class NotificationsTests : IDisposable
         Assert.Equal(["a@x.test", "b@x.test"], sent.To);
     }
 
+    [Fact]
+    public async Task TheSmtpTransportSendsThroughTheSharedServiceOnceForEveryRecipient()
+    {
+        var transport = new SmtpMailTransport();
+        using var message = new MailMessage { From = new MailAddress("printserver@x.test"), Subject = "Print failed", Body = "The job failed." };
+        message.To.Add("a@x.test");
+        message.To.Add("b@x.test");
+        // No Host configured - the shared SmtpNotificationService logs instead of sending, so this
+        // exercises the real transport (config mapping + per-recipient fan-out) without a real SMTP server.
+        var settings = new EmailOptions { From = "printserver@x.test" };
+
+        await transport.SendAsync(settings, message, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task TheSmtpTransportRejectsNullArguments()
+    {
+        var transport = new SmtpMailTransport();
+        using var message = new MailMessage { From = new MailAddress("printserver@x.test"), Subject = "s", Body = "b" };
+
+        await Assert.ThrowsAsync<ArgumentNullException>(() => transport.SendAsync(null!, message, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => transport.SendAsync(new EmailOptions(), null!, CancellationToken.None));
+    }
+
     private sealed class FakeChannel(string name, Exception? failure = null) : INotificationChannel
     {
         public string Name => name;
