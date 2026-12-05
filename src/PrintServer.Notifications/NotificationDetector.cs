@@ -205,12 +205,12 @@ public sealed class NotificationDetector(NotificationOptions options)
             yield break;
         }
 
-        var days = certificate.DaysLeft(snapshot.Now);
-        if (days >= HttpsCertificateStatus.WarningDays)
+        if (!certificate.EndsSoon(snapshot.Now))
         {
             yield break;
         }
 
+        var days = certificate.DaysLeft(snapshot.Now);
         var limit = CertificateDays.First(limit => days <= limit);
         yield return new NotificationEvent(
             NotificationKinds.HttpsCertificate,

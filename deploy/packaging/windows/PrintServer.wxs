@@ -18,12 +18,12 @@
       Compressed="yes">
 
     <!-- HTTPS can be asked for at install time (msiexec /i ... HTTPS_HOSTNAME=printserver.lan HTTPS_CA_URL=https://ca.lan:9000
-         HTTPS_FINGERPRINT=<sha256> [HTTPS_PROVISIONER=acme]); without them nothing is set up and
+         HTTPS_FINGERPRINT=<sha256> [HTTPS_PROVISIONER=<name>]); without them nothing is set up and
          "https-setup.ps1 ask" asks the same questions on a console later. -->
     <Property Id="HTTPS_HOSTNAME" Secure="yes" />
     <Property Id="HTTPS_CA_URL" Secure="yes" />
     <Property Id="HTTPS_FINGERPRINT" Secure="yes" />
-    <Property Id="HTTPS_PROVISIONER" Value="acme" Secure="yes" />
+    <Property Id="HTTPS_PROVISIONER" Secure="yes" />
 
     <!-- The wizard (WixUI_InstallDir: license, folder, install) ends with a box "Set up HTTPS now". When it is ticked, a PowerShell
          console opens (after the Windows administrator prompt) with the same questions as the .deb. A silent install
