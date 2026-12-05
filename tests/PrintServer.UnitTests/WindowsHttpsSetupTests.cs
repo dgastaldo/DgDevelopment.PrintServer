@@ -83,6 +83,52 @@ public sealed class WindowsHttpsSetupTests
     }
 
     [Fact]
+    public async Task TheDurationIsCheckedAndTheProvisionerMayBeEmpty()
+    {
+        var pwsh = Pwsh();
+        if (pwsh is null)
+        {
+            return;
+        }
+
+        var good = new string('a', 64);
+        var (code, output) = await RunAsync(pwsh, $". '{Script()}'; " +
+            $"(Test-Parameters -Hostname 'printserver.lan' -CaUrl 'https://ca.lan:9000' -Fingerprint '{good}' -Provisioner '' -Upstream 'http://127.0.0.1:5000' -Duration '2160h').Count; " +
+            $"(Test-Parameters -Hostname 'printserver.lan' -CaUrl 'https://ca.lan:9000' -Fingerprint '{good}' -Provisioner '' -Upstream 'http://127.0.0.1:5000' -Duration '90d').Count");
+
+        Assert.Equal(0, code);
+        Assert.Equal(["0", "1"], output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    }
+
+    [Fact]
+    public async Task TheAcmeProvisionersAreReadFromTheCa()
+    {
+        var pwsh = Pwsh();
+        if (pwsh is null || OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var directory = Directory.CreateTempSubdirectory("step-stub");
+        try
+        {
+            var stub = Path.Combine(directory.FullName, "step");
+            await File.WriteAllTextAsync(stub, "#!/bin/sh\nprintf '%s' '[{\"type\":\"JWK\",\"name\":\"manual\"},{\"type\":\"ACME\",\"name\":\"myacme\"}]'\n");
+            File.SetUnixFileMode(stub, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+            var (code, output) = await RunAsync(pwsh, $". '{Script()}'; (Select-Provisioner '{stub}')");
+
+            Assert.Equal(0, code);
+            Assert.Contains("myacme", output, StringComparison.Ordinal);
+            Assert.DoesNotContain("manual", output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task TheNginxConfigurationForwardsTheCallerAndUsesForwardSlashes()
     {
         var pwsh = Pwsh();

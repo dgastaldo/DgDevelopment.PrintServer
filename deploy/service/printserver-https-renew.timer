@@ -1,9 +1,9 @@
 [Unit]
-Description=Renew the HTTPS certificate of PrintServer every day when it is close to its end
+Description=Renew the HTTPS certificate of PrintServer every six hours when it is close to its end
 
 [Timer]
-OnCalendar=daily
-RandomizedDelaySec=1h
+OnCalendar=*-*-* 00/6:00:00
+RandomizedDelaySec=20min
 Persistent=true
 
 [Install]
