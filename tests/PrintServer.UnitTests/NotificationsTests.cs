@@ -178,6 +178,17 @@ public sealed class NotificationsTests : IDisposable
     }
 
     [Fact]
+    public void ACertificateOfOneDayIsNotToldWhileItIsRenewedInTime()
+    {
+        var detector = new NotificationDetector(new NotificationOptions());
+        var fresh = new HttpsCertificateStatus("printserver.lan", Now.AddHours(20), Now.AddHours(-4));
+        var late = new HttpsCertificateStatus("printserver.lan", Now.AddHours(3), Now.AddHours(-21));
+
+        Assert.Empty(detector.Detect(Snapshot(certificate: fresh)));
+        Assert.Single(detector.Detect(Snapshot(certificate: late)));
+    }
+
+    [Fact]
     public void AnExpiredCertificateHasItsOwnMessageAndTheItalianTextsExist()
     {
         var detector = new NotificationDetector(new NotificationOptions { Language = "it" });

@@ -28,6 +28,7 @@ Description: SHA-256 fingerprint of the root certificate of the step-ca:
 
 Template: printserver/provisioner
 Type: string
-Default: acme
+Default:
 Description: Name of the ACME provisioner of the step-ca:
- Usually "acme".
+ Leave it empty to ask the CA: if it has a single ACME provisioner, that is
+ the one used.
