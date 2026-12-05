@@ -94,6 +94,8 @@ jobs:
 
       - name: Fail on vulnerable NuGet packages (direct and transitive)
         shell: bash
+        env:
+          NUGET_GITHUB_TOKEN: ${{ secrets.NUGET_GITHUB_TOKEN }}
         run: |
           dotnet list PrintServer.slnx package --vulnerable --include-transitive 2>&1 | tee vulnerabilities.txt
           if grep -q "has the following vulnerable packages" vulnerabilities.txt; then
