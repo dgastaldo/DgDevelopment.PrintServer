@@ -1,11 +1,11 @@
 #!/bin/sh
 # HTTPS for the PrintServer page: nginx in front of the service, with a certificate from step-ca (ACME, http-01).
 #
-#   https-setup setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner <name>] [--upstream http://127.0.0.1:5000]
+#   https-setup setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner <name>] [--duration 2160h] [--upstream http://127.0.0.1:5000]
 #   https-setup ask        asks the questions on the terminal, then sets up (also: setup without options, on a terminal)
 #   https-setup auto       what the packages run after the install: the answers of https.conf if it says ENABLED=yes,
 #                          otherwise the questions when there is a terminal, otherwise only a hint
-#   https-setup renew      renews the certificate when it is close to its end (run every day by a timer)
+#   https-setup renew      renews the certificate when it is close to its end (run every six hours by a timer)
 #   https-setup status
 #   https-setup remove [--purge]
 #
@@ -49,6 +49,7 @@ RENEW_LABEL="com.printserver.https-renew"
 RENEW_PLIST="${ROOT}/Library/LaunchDaemons/${RENEW_LABEL}.plist"
 PLISTBUDDY="${PRINTSERVER_PLISTBUDDY:-/usr/libexec/PlistBuddy}"
 EXPIRES_IN="33%"
+DEFAULT_DURATION="2160h"
 
 # Where nginx reads its sites from: sites-available/sites-enabled on Debian and Ubuntu, conf.d on Fedora, RHEL and
 # most other Linux, servers/ in the Homebrew nginx on macOS.
@@ -71,7 +72,7 @@ fail() { printf 'printserver https: %s\n' "$*" >&2; exit "${2:-1}"; }
 
 usage() {
   cat >&2 <<'USAGE'
-Usage: printserver https setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner <name>] [--upstream http://127.0.0.1:5000]
+Usage: printserver https setup --hostname <name> --ca-url <https://ca:9000> --fingerprint <sha256> [--provisioner <name>] [--duration 2160h] [--upstream http://127.0.0.1:5000]
        printserver https ask            (asks the questions, then sets up)
        printserver https renew | status | remove [--purge]
 USAGE
@@ -111,6 +112,7 @@ selinux_prepare() {
 
 load_settings() {
   [ -r "${SETTINGS}" ] || fail "HTTPS is not set up (no ${SETTINGS}). Run: printserver https setup ..." 1
+  DURATION="${DEFAULT_DURATION}"
   # shellcheck disable=SC1090
   . "${SETTINGS}"
 }
@@ -178,11 +180,22 @@ TLS
   fi
 }
 
+# Asks for a certificate that lives DURATION; a CA that does not allow so (the ACME certificates of step-ca live 24 hours
+# unless its provisioner says otherwise) is asked again without it and gives what it gives.
+request_certificate() {
+  if [ -n "${DURATION}" ] && step ca certificate "${HOSTNAME_VALUE}" "${CRT}.new" "${KEY}.new" \
+      --provisioner "${PROVISIONER}" --webroot "${WEBROOT}" --not-after "${DURATION}" --force; then
+    return 0
+  fi
+  [ -z "${DURATION}" ] || say "The CA did not give a certificate of ${DURATION}: asking for the duration it chooses. To allow longer ones set maxTLSCertDuration and defaultTLSCertDuration in the claims of the provisioner ${PROVISIONER} in ca.json."
+  step ca certificate "${HOSTNAME_VALUE}" "${CRT}.new" "${KEY}.new" \
+    --provisioner "${PROVISIONER}" --webroot "${WEBROOT}" --force
+}
+
 issue_certificate() {
   mkdir -p "${TLS_DIR}"
   chmod 0755 "${TLS_DIR}"
-  step ca certificate "${HOSTNAME_VALUE}" "${CRT}.new" "${KEY}.new" \
-    --provisioner "${PROVISIONER}" --webroot "${WEBROOT}" --force
+  request_certificate
   chmod 0644 "${CRT}.new"
   chmod 0600 "${KEY}.new"
   mv "${CRT}.new" "${CRT}"
@@ -252,6 +265,7 @@ save_settings() {
     printf "CA_URL='%s'\n" "${CA_URL}"
     printf "FINGERPRINT='%s'\n" "${FINGERPRINT}"
     printf "PROVISIONER='%s'\n" "${PROVISIONER}"
+    printf "DURATION='%s'\n" "${DURATION}"
     printf "UPSTREAM='%s'\n" "${UPSTREAM}"
   } > "${SETTINGS}"
   chmod 0644 "${SETTINGS}"
@@ -281,6 +295,7 @@ cmd_setup() {
   CA_URL=""
   FINGERPRINT=""
   PROVISIONER=""
+  DURATION="${DEFAULT_DURATION}"
   UPSTREAM="http://127.0.0.1:5000"
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -288,6 +303,7 @@ cmd_setup() {
       --ca-url) [ $# -ge 2 ] || usage; CA_URL="$2"; shift 2 ;;
       --fingerprint) [ $# -ge 2 ] || usage; FINGERPRINT="$2"; shift 2 ;;
       --provisioner) [ $# -ge 2 ] || usage; PROVISIONER="$2"; shift 2 ;;
+      --duration) [ $# -ge 2 ] || usage; DURATION="$2"; shift 2 ;;
       --upstream) [ $# -ge 2 ] || usage; UPSTREAM="$2"; shift 2 ;;
       *) usage ;;
     esac
@@ -298,6 +314,7 @@ cmd_setup() {
   printf '%s' "${CA_URL}" | grep -Eq '^https://[A-Za-z0-9._:-]+(/)?$' || fail "the CA address '${CA_URL}' must look like https://ca.example.lan:9000" 2
   printf '%s' "${FINGERPRINT}" | grep -Eq '^[0-9a-f]{64}$' || fail "the fingerprint of the CA must be 64 hexadecimal characters (step certificate fingerprint root_ca.crt)." 2
   [ -z "${PROVISIONER}" ] || printf '%s' "${PROVISIONER}" | grep -Eq '^[A-Za-z0-9._-]+$' || fail "the provisioner name '${PROVISIONER}' is not valid." 2
+  [ -z "${DURATION}" ] || printf '%s' "${DURATION}" | grep -Eq '^[0-9]+h$' || fail "the duration '${DURATION}' must be a number of hours, like 2160h (90 days)." 2
   printf '%s' "${UPSTREAM}" | grep -Eq '^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]+$' || fail "the address of the service must be a local one, like http://127.0.0.1:5000" 2
 
   need nginx "Install it with your package manager (sudo apt install nginx, sudo dnf install nginx, brew install nginx)."
@@ -378,13 +395,8 @@ configure_service() {
     <string>${SELF}</string>
     <string>renew</string>
   </array>
-  <key>StartCalendarInterval</key>
-  <dict>
-    <key>Hour</key>
-    <integer>3</integer>
-    <key>Minute</key>
-    <integer>30</integer>
-  </dict>
+  <key>StartInterval</key>
+  <integer>21600</integer>
   <key>StandardOutPath</key>
   <string>/var/log/printserver-https-renew.log</string>
   <key>StandardErrorPath</key>

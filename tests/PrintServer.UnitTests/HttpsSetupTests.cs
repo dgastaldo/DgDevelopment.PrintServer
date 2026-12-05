@@ -71,6 +71,7 @@ public sealed class HttpsSetupTests : IDisposable
                   "ca provisioners") printf '%s\n' "${STUB_PROVISIONERS:-[]}"; exit 0 ;;
                   "ca certificate")
                     [ "${STUB_STEP_FAIL:-0}" = 1 ] && exit 1
+                    case "$*" in *--not-after*) [ "${STUB_NOT_AFTER_FAIL:-0}" = 1 ] && exit 1 ;; esac
                     echo CERT > "$4"; echo KEY > "$5"; exit 0 ;;
                   "certificate needs-renewal") exit "${STUB_NEEDS:-0}" ;;
                   "certificate inspect") echo "stub certificate"; exit 0 ;;
@@ -267,6 +268,60 @@ public sealed class HttpsSetupTests : IDisposable
     }
 
     private const string OneAcme = "[{\"type\":\"JWK\",\"name\":\"manual\",\"key\":{\"use\":\"sig\"}},{\"type\":\"ACME\",\"name\":\"myacme\",\"claims\":{\"x\":1}}]";
+
+    [Fact]
+    public async Task TheCertificateIsAskedForNinetyDaysByDefault()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        Stubs();
+
+        var (code, _, error) = await RunAsync(Setup());
+
+        Assert.True(code == 0, error);
+        Assert.Contains("--not-after 2160h", Calls, StringComparison.Ordinal);
+        Assert.Contains("DURATION='2160h'", await File.ReadAllTextAsync(Settings), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACaThatRefusesTheDurationIsAskedAgainWithoutItAndTheWayToAllowItIsSaid()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        Stubs();
+
+        var (code, output, error) = await RunAsync(Setup(), ("STUB_NOT_AFTER_FAIL", "1"));
+
+        Assert.True(code == 0, error);
+        Assert.Contains("maxTLSCertDuration", output, StringComparison.Ordinal);
+        Assert.Equal(2, Calls.Split('\n').Count(line => line.StartsWith("step ca certificate", StringComparison.Ordinal)));
+        Assert.True(File.Exists(Crt));
+    }
+
+    [Fact]
+    public async Task TheDurationCanBeChosenOrLeftToTheCa()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+        {
+            return;
+        }
+
+        Stubs();
+
+        var (code, _, error) = await RunAsync(Setup("--duration", "720h"));
+        var (badCode, _, badError) = await RunAsync(Setup("--duration", "90d"));
+
+        Assert.True(code == 0, error);
+        Assert.Contains("--not-after 720h", Calls, StringComparison.Ordinal);
+        Assert.Equal(2, badCode);
+        Assert.Contains("number of hours", badError, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task SetupAsksTheCaForTheNameOfItsOnlyAcmeProvisioner()
@@ -706,7 +761,7 @@ public sealed class HttpsSetupTests : IDisposable
         var renew = await File.ReadAllTextAsync(RenewPlist);
         Assert.Contains("<string>com.printserver.https-renew</string>", renew, StringComparison.Ordinal);
         Assert.Contains("<string>renew</string>", renew, StringComparison.Ordinal);
-        Assert.Contains("<key>StartCalendarInterval</key>", renew, StringComparison.Ordinal);
+        Assert.Contains("<key>StartInterval</key>", renew, StringComparison.Ordinal);
         Assert.Contains(ScriptPath, renew, StringComparison.Ordinal);
     }
 
