@@ -57,7 +57,14 @@ Nel file di configurazione (`appsettings.json`), sezione `Notifications`:
 | `Email:Host`, `Port`, `User`, `Password` | nessuno, 587 | Il server SMTP. Usa sempre STARTTLS sulla porta (587): la connessione è cifrata e non c'è modo di disattivarlo, quindi un server che non offre TLS (per esempio un relay semplice sulla porta 25) non si può usare; in quel caso usa il webhook. Il TLS implicito (465) non è supportato. |
 | `Email:From`, `To`, `SubjectPrefix` | nessuno, nessuno, `[PrintServer]` | Mittente, destinatari (un elenco) e l'inizio dell'oggetto. |
 
-Tieni la password e il segreto fuori da file che altri possono leggere: usa le variabili d'ambiente (`Notifications__Email__Password=...`) o i permessi del file.
+Tieni la password e il segreto fuori da `appsettings.json`, che altri possono leggere. Su Linux (`.deb`, `.rpm`) c'è un file apposta, `/etc/printserver/printserver.env` (creato vuoto dal pacchetto, leggibile solo da root e dal gruppo del servizio): un `NOME=valore` per riga, con il valore esattamente com'è (niente virgolette né escape, quindi va bene anche una password con `!`, `$`, `%` o spazi), una riga che inizia con `#` è un commento:
+
+```
+Notifications__Email__Password=la-password-della-casella
+Notifications__Webhook__Secret=il-segreto
+```
+
+Il servizio lo carica all'avvio (`EnvironmentFile` dell'unità) e anche la riga di comando lo legge, così `sudo printserver notify test` vede la stessa password del servizio. Riavvia il servizio dopo averlo cambiato (`sudo systemctl restart printserver`). Sugli altri sistemi usa le variabili d'ambiente del servizio.
 
 ## Provarlo
 
@@ -69,6 +76,6 @@ invia un messaggio di prova a ogni canale configurato, dice quali eventi sono at
 
 ## Limiti
 
-- L'email è scritta ma non provata con un vero server SMTP (è testato solo il messaggio); il webhook è stato provato con un server locale per ogni formato, ma non con ntfy, Slack o Discord veri.
+- L'email è stata provata con un vero server SMTP (Aruba, porta 587 con STARTTLS); il webhook è stato provato con un server locale per ogni formato, ma non con ntfy, Slack o Discord veri.
 - Se un canale non risponde, il messaggio viene ritentato al giro dopo e abbandonato dopo cinque tentativi (resta scritto nel log).
 - Il tempo di attesa di un foglio da capovolgere e quello di un problema della stampante si contano da quando il servizio li ha visti: dopo un riavvio ripartono da zero.
