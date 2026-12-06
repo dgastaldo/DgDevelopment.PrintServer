@@ -28,7 +28,11 @@ public sealed class ServiceEnvironmentFileTests : IDisposable
     {
         var path = Path.Combine(_directory, "PrintServer.Host");
         File.WriteAllText(path, "#!/bin/sh\nprintf '%s|%s|%s|%s\\n' \"${Notifications__Email__Password-unset}\" \"${A_B-unset}\" \"${BAD-unset}\" \"$#\"\n");
-        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
         return path;
     }
 
