@@ -9,6 +9,7 @@ Type=notify
 User=printserver
 Group=printserver
 WorkingDirectory=/opt/printserver/current
+EnvironmentFile=-/etc/printserver/printserver.env
 ExecStart=/opt/printserver/current/PrintServer.Host
 Restart=on-failure
 RestartSec=5
