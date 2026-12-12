@@ -23,7 +23,7 @@ esac
 case "$1" in
   purge)
     # The certificate, the trust in the CA and the saved HTTPS settings are configuration, not data.
-    rm -rf /etc/printserver/step /etc/printserver/tls /etc/printserver/https.env /var/lib/printserver-acme
+    rm -rf /etc/printserver/step /etc/printserver/tls /etc/printserver/https.env /etc/printserver/printserver.env /var/lib/printserver-acme
     if command -v db_purge >/dev/null 2>&1; then
       db_purge || true
     fi
