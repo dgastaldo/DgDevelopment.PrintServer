@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.15.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.14.0...server-v1.15.0) (2026-12-12)
+
+
+### Features
+
+* a secrets file for the service that the command line reads too ([cc3a5ad](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/cc3a5ad2be9026098c3c95963a263d85590e8e74))
+* a secrets file for the service that the command line reads too ([6d85e8c](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/6d85e8c7d7525d30452fc6439bcedade04f700b0))
+
+
+### Bug Fixes
+
+* guard the Unix file mode call in the secrets file test ([1d61e69](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/1d61e695aaa88d3240f0290d55c13bcac5e6383e))
+* pin Microsoft.Bcl.Cryptography in the web UI too ([a1b0c05](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/a1b0c05961d52978e97a1f26d2d2581df22db10e))
+* pin Microsoft.Bcl.Cryptography to 10.0.16 ([4599559](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/459955971bb49bffb9e7bf714c784e90b3ae305a))
+* pin Microsoft.Bcl.Cryptography to 10.0.16 (known high severity vulnerability, GHSA-jhxf-6qff-p2jg) ([9849c4c](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/9849c4cf8009893aadfdc78c160f72fb1bac6207))
+
 ## [1.14.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.13.0...server-v1.14.0) (2026-12-05)
 
 
