@@ -57,7 +57,14 @@ In the configuration file (`appsettings.json`), section `Notifications`:
 | `Email:Host`, `Port`, `User`, `Password` | none, 587 | The SMTP server. It always uses STARTTLS on the port (587): the connection is encrypted and there is no way to turn that off, so a server that does not offer TLS (for example a plain relay on port 25) cannot be used; use the webhook then. Implicit TLS (465) is not supported. |
 | `Email:From`, `To`, `SubjectPrefix` | none, none, `[PrintServer]` | Sender, recipients (a list) and the start of the subject. |
 
-Keep the password and the secret out of files that others can read: use the environment variables (`Notifications__Email__Password=...`) or the permissions of the file.
+Keep the password and the secret out of `appsettings.json`, which others can read. On Linux (`.deb`, `.rpm`) there is a file for them, `/etc/printserver/printserver.env` (created empty by the package, readable only by root and by the service group): one `NAME=value` per line, the value exactly as it is (no quotes, no escapes, so a password with `!`, `$`, `%` or spaces is fine), a line that starts with `#` is a comment:
+
+```
+Notifications__Email__Password=the-password-of-the-mailbox
+Notifications__Webhook__Secret=the-secret
+```
+
+The service loads it at its start (`EnvironmentFile` of the unit) and the command line reads it too, so `sudo printserver notify test` sees the same password as the service. Restart the service after changing it (`sudo systemctl restart printserver`). On the other systems use the environment variables of the service.
 
 ## Try it
 
@@ -69,6 +76,6 @@ sends a test message through every configured channel, says which events are on 
 
 ## Limits
 
-- The email has been written but not tried against a real SMTP server (only the message is tested); the webhook was tested with a local server for every format, but not with ntfy, Slack or Discord themselves.
+- The email was tried against a real SMTP server (Aruba, port 587 with STARTTLS); the webhook was tested with a local server for every format, but not with ntfy, Slack or Discord themselves.
 - If a channel does not answer, the message is tried again at the next round and dropped after five attempts (it is written in the log).
 - The time spent waiting for a flipped sheet and the time of a printer problem are counted from when the service saw them: after a restart they start again from zero.

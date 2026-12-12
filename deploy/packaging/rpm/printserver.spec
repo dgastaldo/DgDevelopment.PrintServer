@@ -34,6 +34,9 @@ exit 0
 
 %post
 install -d -o printserver -g printserver -m 0775 /var/printserver/inbox
+if [ ! -e /etc/printserver/printserver.env ]; then
+  install -m 0640 -o root -g printserver /dev/null /etc/printserver/printserver.env
+fi
 if [ ! -f /etc/printserver/appsettings.json ]; then
   install -D -m 0644 /usr/share/printserver/appsettings.example.json /etc/printserver/appsettings.json
 fi
