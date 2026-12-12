@@ -19,6 +19,10 @@ case "$1" in
     fi
     # The inbox named in the example configuration; the service must be able to write in it.
     install -d -o printserver -g printserver -m 0775 /var/printserver/inbox
+    # The secrets of the service (for example the password of the SMTP server): only root and the service group read it.
+    if [ ! -e /etc/printserver/printserver.env ]; then
+      install -m 0640 -o root -g printserver /dev/null /etc/printserver/printserver.env
+    fi
 
     if [ -d /run/systemd/system ]; then
       systemctl daemon-reload || true

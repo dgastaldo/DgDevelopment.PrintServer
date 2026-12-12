@@ -32,6 +32,8 @@ jobs:
           global-json-file: global.json
 
       - name: Restore
+        env:
+          NUGET_GITHUB_TOKEN: ${{ secrets.NUGET_GITHUB_TOKEN }}
         run: dotnet restore PrintServer.slnx
 
       - name: Build
@@ -53,6 +55,8 @@ jobs:
           global-json-file: global.json
 
       - name: Restore
+        env:
+          NUGET_GITHUB_TOKEN: ${{ secrets.NUGET_GITHUB_TOKEN }}
         run: dotnet restore PrintServer.slnx
 
       - name: Build
@@ -73,6 +77,8 @@ jobs:
           global-json-file: global.json
 
       - name: Publish self-contained single-file binary
+        env:
+          NUGET_GITHUB_TOKEN: ${{ secrets.NUGET_GITHUB_TOKEN }}
         run: >
           dotnet publish src/PrintServer.Host/PrintServer.Host.csproj
           -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -o publish
@@ -134,6 +140,8 @@ jobs:
           /d:sonar.coverage.exclusions="src/PrintServer.Host/Program.cs,deploy/**"
 
       - name: Build and test
+        env:
+          NUGET_GITHUB_TOKEN: ${{ secrets.NUGET_GITHUB_TOKEN }}
         run: |
           dotnet build PrintServer.slnx
           dotnet test PrintServer.slnx --no-build --collect:"XPlat Code Coverage" --results-directory TestResults -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover

@@ -1,5 +1,8 @@
-using System.Net;
+using System.Globalization;
 using System.Net.Mail;
+using DgDevelopment.Notifications.Abstractions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using PrintServer.Core.Notifications;
 
 namespace PrintServer.Notifications;
@@ -10,6 +13,11 @@ public interface IMailTransport
     Task SendAsync(EmailOptions settings, MailMessage message, CancellationToken ct);
 }
 
+// Delegates the actual sending to the shared SmtpNotificationService (DgDevelopment.Notifications.Abstractions)
+// instead of a second, independent SmtpClient implementation here - that package is also what
+// DgDevelopment.Identity uses, so SMTP-sending logic only needs fixing/improving in one place.
+// EmailOptions still builds a MailMessage with every recipient in To (EmailChannel's own shape),
+// so this fans it out into one SendEmailAsync call per recipient.
 public sealed class SmtpMailTransport : IMailTransport
 {
     public async Task SendAsync(EmailOptions settings, MailMessage message, CancellationToken ct)
@@ -17,13 +25,22 @@ public sealed class SmtpMailTransport : IMailTransport
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(message);
 
-        using var client = new SmtpClient(settings.Host, settings.Port) { EnableSsl = true, Timeout = 30_000 };
-        if (!string.IsNullOrEmpty(settings.User))
-        {
-            client.Credentials = new NetworkCredential(settings.User, settings.Password);
-        }
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Email:Host"] = settings.Host,
+                ["Email:Port"] = settings.Port.ToString(CultureInfo.InvariantCulture),
+                ["Email:From"] = settings.From,
+                ["Email:Username"] = settings.User,
+                ["Email:Password"] = settings.Password,
+            })
+            .Build();
+        var service = new SmtpNotificationService(configuration, NullLogger<SmtpNotificationService>.Instance);
 
-        await client.SendMailAsync(message, ct).ConfigureAwait(false);
+        foreach (MailAddress recipient in message.To)
+        {
+            await service.SendEmailAsync(recipient.Address, message.Subject, message.Body, ct).ConfigureAwait(false);
+        }
     }
 }
 
