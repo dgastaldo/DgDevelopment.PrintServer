@@ -11,7 +11,7 @@
   <ItemGroup>
     <!-- Abstractions only, not the Acs package: this app is SMTP-only, no reason to pull in the
          Azure Communication Services SDK. -->
-    <PackageReference Include="DgDevelopment.Notifications.Abstractions" Version="0.3.0" />
+    <PackageReference Include="DgDevelopment.Notifications.Abstractions" Version="0.4.0" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
