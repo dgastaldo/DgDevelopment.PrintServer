@@ -6,6 +6,10 @@ name: 05 - Promote
 # (gh pr create --base personal --head develop), and develop's versions are marked by
 # release-please's server-vX.Y.Z tags, so nothing is tagged on develop.
 #
+# main's "next" is develop, closing the loop: without this, develop and main's history keeps
+# diverging forever (every promotion adds merge commits that never make it back onto develop), so
+# develop perpetually shows as out-of-date against the chain even though nothing is actually wrong.
+#
 # personal, docs, integration, main: two effects:
 #   1. Auto-creates and pushes that branch's release tag, which is what actually triggers that
 #      environment's release workflow. The tag carries the version release-please keeps in
@@ -50,7 +54,7 @@ jobs:
             personal)    prefix="personal/v";    next="docs" ;;
             docs)        prefix="docs/v";        next="integration" ;;
             integration) prefix="integration/v"; next="main" ;;
-            main)        prefix="v";             next="" ;;
+            main)        prefix="v";             next="develop" ;;
             *)           echo "Unsupported base branch ${{ github.base_ref }}" >&2; exit 1 ;;
           esac
           version="$(jq -r '.["."]' .release-please-manifest.json)"
