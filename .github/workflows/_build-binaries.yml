@@ -125,11 +125,14 @@ jobs:
           deploy/packaging/rpm/build-rpm.sh publish "$VERSION" "${{ matrix.rid }}" packages
 
       # The runner is x64: only that package can be installed here, in a Fedora container (no systemd there, so the service is not started).
+      # util-linux is installed explicitly: Fedora's container base only ships util-linux-core
+      # (no PAM dependency), which doesn't include runuser - the printserver CLI wrapper needs it
+      # to drop from root to the service user.
       - name: Install, run the command line and uninstall in Fedora
         if: matrix.rid == 'linux-x64'
         run: |
           docker run --rm -v "$PWD/packages:/packages:ro" fedora:latest sh -exc '
-            dnf install -y /packages/*.rpm
+            dnf install -y util-linux /packages/*.rpm
             getent passwd printserver
             test -x /opt/printserver/current/PrintServer.Host
             test -f /etc/printserver/appsettings.json
