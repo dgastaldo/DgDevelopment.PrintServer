@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.15.0...server-v1.16.0) (2026-12-19)
+
+
+### Features
+
+* auto-open the main -&gt; develop merge-back PR after a release ([#194](https://github.com/dgastaldo/DgDevelopment.PrintServer/issues/194)) ([84927f0](https://github.com/dgastaldo/DgDevelopment.PrintServer/commit/84927f0e3681ba186c798c4b43b521a04846ee10))
+
 ## [1.15.0](https://github.com/dgastaldo/DgDevelopment.PrintServer/compare/server-v1.14.0...server-v1.15.0) (2026-12-12)
 
 
