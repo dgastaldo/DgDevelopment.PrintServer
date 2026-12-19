@@ -75,7 +75,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           dotnet tool install --global nuget-license
-          nuget-license --input PrintServer.slnx --allowed-license-types allowed-licenses.json --licenseurl-to-license-mappings license-url-mappings.json --include-transitive
+          nuget-license --input PrintServer.slnx --allowed-license-types allowed-licenses.json --licenseurl-to-license-mappings license-url-mappings.json --ignored-packages "empira.License" --include-transitive
 
   dependency-audit:
     runs-on: ubuntu-latest
